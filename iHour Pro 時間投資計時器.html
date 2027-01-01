@@ -1,0 +1,3255 @@
+<!DOCTYPE html>
+<html lang="zh-Hant" class="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>iHour Pro · 多層級時間投資計時器</title>
+  <!-- 手機主畫面全螢幕 PWA 設定 -->
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="iHour Pro" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="theme-color" content="#6366f1" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 128 128'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%236366f1'/%3E%3Cstop offset='100%25' stop-color='%237c3aed'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='128' height='128' rx='28' fill='url(%23g)'/%3E%3Ccircle cx='64' cy='64' r='38' fill='none' stroke='white' stroke-width='9'/%3E%3Cpath d='M64 42v22l15 10' fill='none' stroke='white' stroke-width='9' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E" />
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'Noto Sans TC', 'system-ui', '-apple-system', 'sans-serif'],
+            mono: ['JetBrains Mono', 'ui-monospace', 'SFMono-Regular', 'monospace'],
+          },
+          boxShadow: {
+            soft: '0 4px 20px -2px rgba(15, 23, 42, 0.06)',
+            glow: '0 0 24px -4px rgba(99, 102, 241, 0.35)',
+          }
+        }
+      }
+    };
+  </script>
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&family=Noto+Sans+TC:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    /* 基礎滾動條與互動優化 */
+    * { -webkit-tap-highlight-color: transparent; }
+    body { font-family: 'Inter', 'Noto Sans TC', sans-serif; }
+    .tabular-nums { font-variant-numeric: tabular-nums; }
+    
+    /* 自訂細緻捲軸 */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.35); border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: rgba(148, 163, 184, 0.6); }
+
+    /* 計時器脈動動畫 */
+    @keyframes pulse-ring {
+      0% { transform: scale(0.98); opacity: 0.6; }
+      50% { transform: scale(1.03); opacity: 0.25; }
+      100% { transform: scale(0.98); opacity: 0.6; }
+    }
+    .animate-pulse-ring {
+      animation: pulse-ring 2.6s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+    }
+
+    /* 彈窗淡入動畫 */
+    @keyframes modal-in {
+      from { opacity: 0; transform: translateY(10px) scale(0.98); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    .modal-animate {
+      animation: modal-in 0.2s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+
+    /* 樹狀結構連接線 */
+    .tree-line {
+      position: relative;
+    }
+    .tree-line::before {
+      content: '';
+      position: absolute;
+      left: -14px;
+      top: 0;
+      bottom: 0;
+      width: 1.5px;
+      background-color: rgba(148, 163, 184, 0.3);
+    }
+    .tree-branch {
+      position: relative;
+    }
+    .tree-branch::before {
+      content: '';
+      position: absolute;
+      left: -14px;
+      top: 22px;
+      width: 12px;
+      height: 1.5px;
+      background-color: rgba(148, 163, 184, 0.3);
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-800 dark:bg-slate-950 dark:text-slate-100 antialiased min-h-screen selection:bg-indigo-500/20 selection:text-indigo-600">
+
+  <!-- 主應用程式容器 -->
+  <div class="flex min-h-screen flex-col md:flex-row">
+
+    <!-- 桌面版左側導覽列 -->
+    <aside class="hidden md:flex md:w-64 md:flex-col md:fixed md:inset-y-0 bg-white dark:bg-slate-900 border-r border-slate-200/80 dark:border-slate-800 z-30">
+      <div class="flex flex-col flex-1 min-h-0">
+        <!-- Logo 區 -->
+        <div class="flex items-center justify-between px-6 py-5 border-b border-slate-100 dark:border-slate-800/80">
+          <div class="flex items-center gap-3">
+            <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-indigo-500 to-violet-600 flex items-center justify-center text-white shadow-md">
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                <circle cx="12" cy="12" r="9"></circle>
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 7v5l3 2"></path>
+              </svg>
+            </div>
+            <div>
+              <h1 class="font-bold text-base tracking-tight leading-tight">iHour Pro</h1>
+              <p class="text-[11px] text-slate-400 font-medium">時間投資與目標追蹤</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- 總投入時數小卡片 -->
+        <div class="px-4 pt-4">
+          <div class="rounded-2xl bg-gradient-to-br from-indigo-600 via-indigo-600 to-violet-600 p-4 text-white shadow-glow">
+            <div class="text-xs text-indigo-100 font-medium flex items-center justify-between">
+              <span>累計時間投資</span>
+              <span class="px-1.5 py-0.5 rounded-md bg-white/15 text-[10px]">10,000h 之路</span>
+            </div>
+            <div id="sidebar-total-hours" class="text-2xl font-extrabold tabular-nums mt-1 tracking-tight">0.0 小時</div>
+            <div id="sidebar-today-hours" class="text-xs text-indigo-100/90 mt-1">今日已投入 0 分鐘</div>
+          </div>
+        </div>
+
+        <!-- 導覽選單 -->
+        <nav class="flex-1 px-3 py-4 space-y-1.5" id="desktop-nav">
+          <button data-tab="projects" class="nav-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold transition-all">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z"></path>
+            </svg>
+            <span>專案與目標</span>
+          </button>
+          <button data-tab="timer" class="nav-btn w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm font-semibold transition-all">
+            <span class="flex items-center gap-3">
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <circle cx="12" cy="13" r="8"></circle>
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v4l2.5 1.5M9 2h6"></path>
+              </svg>
+              <span>專注計時器</span>
+            </span>
+            <span id="nav-timer-badge" class="hidden px-2 py-0.5 text-[10px] font-mono font-bold rounded-full bg-emerald-500 text-white animate-pulse">進行中</span>
+          </button>
+          <button data-tab="stats" class="nav-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold transition-all">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"></path>
+            </svg>
+            <span>統計與回顧</span>
+          </button>
+          <button data-tab="history" class="nav-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold transition-all">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+            </svg>
+            <span>時間日誌</span>
+          </button>
+        </nav>
+
+        <!-- 底部快捷、雲端同步與設定 -->
+        <div class="p-4 border-t border-slate-100 dark:border-slate-800 space-y-2">
+          <!-- GitHub Gist 雲端同步狀態按鈕 -->
+          <button onclick="openGistSyncModal()" id="desktop-cloud-btn" class="w-full flex items-center justify-between px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 text-xs font-semibold transition-colors">
+            <span class="flex items-center gap-2 min-w-0">
+              <span id="desktop-cloud-dot" class="w-2 h-2 rounded-full bg-slate-300 dark:bg-slate-600 flex-shrink-0"></span>
+              <span id="desktop-cloud-label" class="truncate">雲端備份：未連結</span>
+            </span>
+            <span class="text-slate-400">☁️</span>
+          </button>
+
+          <button onclick="openManualLogModal()" class="w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-sm font-semibold transition-colors">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"></path>
+            </svg>
+            <span>手動補記時間</span>
+          </button>
+          <div class="flex items-center gap-2">
+            <button onclick="toggleTheme()" class="flex-1 flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 text-xs font-medium transition-colors" title="切換深淺色主題">
+              <span id="theme-icon-desktop">🌙</span>
+              <span id="theme-label-desktop">深色模式</span>
+            </button>
+            <button onclick="openSettingsModal()" class="p-2 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-500 dark:text-slate-400 transition-colors" title="資料備份與設定">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"></path>
+                <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path>
+              </svg>
+            </button>
+          </div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- 手機版頂部列 -->
+    <header class="md:hidden sticky top-0 z-30 bg-white/90 dark:bg-slate-900/90 backdrop-blur-md border-b border-slate-200/80 dark:border-slate-800 px-4 py-3 flex items-center justify-between">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <div class="w-8 h-8 rounded-xl bg-gradient-to-br from-indigo-500 to-violet-600 flex items-center justify-center text-white shadow-sm flex-shrink-0">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
+            <circle cx="12" cy="12" r="9"></circle>
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 7v5l3 2"></path>
+          </svg>
+        </div>
+        <div class="min-w-0">
+          <h1 class="font-bold text-sm leading-tight">iHour Pro</h1>
+          <p id="mobile-header-subtitle" class="text-[11px] text-slate-400 truncate">累計 0.0 小時</p>
+        </div>
+      </div>
+      <div class="flex items-center gap-1 flex-shrink-0">
+        <button onclick="openGistSyncModal()" class="relative p-2 rounded-lg text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800" title="GitHub 雲端備份">
+          <span>☁️</span>
+          <span id="mobile-cloud-dot" class="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-slate-300 dark:bg-slate-600"></span>
+        </button>
+        <button onclick="openManualLogModal()" class="px-2.5 py-1.5 rounded-lg bg-indigo-50 dark:bg-indigo-500/15 text-indigo-600 dark:text-indigo-400 text-xs font-semibold">
+          ＋ 補記
+        </button>
+        <button onclick="toggleTheme()" class="p-2 rounded-lg text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800" aria-label="切換主題">
+          <span id="theme-icon-mobile">🌙</span>
+        </button>
+        <button onclick="openSettingsModal()" class="p-2 rounded-lg text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800" aria-label="設定">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"></path>
+            <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path>
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- 主內容區 -->
+    <main class="flex-1 md:pl-64 pb-28 md:pb-12">
+      <div class="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-5 md:py-8">
+        <!-- 動態視圖容器 -->
+        <div id="view-projects" class="tab-view space-y-6"></div>
+        <div id="view-timer" class="tab-view hidden space-y-6"></div>
+        <div id="view-stats" class="tab-view hidden space-y-6"></div>
+        <div id="view-history" class="tab-view hidden space-y-6"></div>
+      </div>
+    </main>
+
+    <!-- 懸浮迷你計時條（計時中且不在計時分頁時顯示） -->
+    <div id="floating-timer-bar" class="hidden fixed bottom-20 md:bottom-6 left-4 right-4 md:left-72 md:right-8 max-w-2xl mx-auto z-40">
+      <div class="bg-slate-900 dark:bg-slate-800 text-white rounded-2xl shadow-2xl border border-slate-700/80 px-4 py-3 flex items-center justify-between gap-3">
+        <div onclick="switchTab('timer')" class="flex items-center gap-3 min-w-0 flex-1 cursor-pointer">
+          <span id="float-status-dot" class="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-ping flex-shrink-0"></span>
+          <div class="min-w-0">
+            <div id="float-project-path" class="text-xs font-semibold truncate text-slate-100">專案名稱</div>
+            <div id="float-timer-display" class="text-base font-mono font-bold tabular-nums text-emerald-400 leading-tight">00:00:00</div>
+          </div>
+        </div>
+        <div class="flex items-center gap-2 flex-shrink-0">
+          <button id="float-pause-btn" onclick="toggleTimerPause()" class="px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-semibold transition-colors">暫停</button>
+          <button onclick="openFinishTimerModal()" class="px-3 py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-xs font-semibold transition-colors">結束</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 手機版底部導覽列 -->
+    <nav class="md:hidden fixed bottom-0 inset-x-0 z-30 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-t border-slate-200 dark:border-slate-800 px-2 py-1.5 flex items-center justify-around" id="mobile-nav">
+      <button data-tab="projects" class="mobile-nav-btn flex flex-col items-center gap-0.5 py-1 px-3 rounded-xl text-[11px] font-medium transition-colors">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z"></path>
+        </svg>
+        <span>專案目標</span>
+      </button>
+      <button data-tab="timer" class="mobile-nav-btn relative flex flex-col items-center gap-0.5 py-1 px-3 rounded-xl text-[11px] font-medium transition-colors">
+        <span id="mobile-timer-dot" class="hidden absolute top-1 right-2.5 w-2 h-2 rounded-full bg-emerald-500"></span>
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <circle cx="12" cy="13" r="8"></circle>
+          <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v4l2.5 1.5M9 2h6"></path>
+        </svg>
+        <span>計時器</span>
+      </button>
+      <button data-tab="stats" class="mobile-nav-btn flex flex-col items-center gap-0.5 py-1 px-3 rounded-xl text-[11px] font-medium transition-colors">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"></path>
+        </svg>
+        <span>統計回顧</span>
+      </button>
+      <button data-tab="history" class="mobile-nav-btn flex flex-col items-center gap-0.5 py-1 px-3 rounded-xl text-[11px] font-medium transition-colors">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+        </svg>
+        <span>日誌</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- 通用 Modal 遮罩容器 -->
+  <div id="modal-root" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-xs overflow-y-auto">
+    <div id="modal-content" class="w-full max-w-md bg-white dark:bg-slate-900 rounded-3xl shadow-2xl border border-slate-200/80 dark:border-slate-800 overflow-hidden modal-animate my-auto"></div>
+  </div>
+
+  <!-- Toast 通知容器 -->
+  <div id="toast-container" class="fixed top-4 right-4 z-[60] flex flex-col gap-2 pointer-events-none max-w-xs w-full"></div>
+
+  <script>
+    /**
+     * ============================================================================
+     * iHour Pro · 多層級時間管理計時器核心邏輯（含 GitHub 私密 Gist 雲端同步）
+     * 支援：
+     *   1. 目標時數設立與里程碑計算
+     *   2. 三層級專案樹（大專案 L1 -> 分支專案 L2 -> 再分支專案 L3）與時間自動向上彙總
+     *   3. 精準背景計時器（開始 / 暫停 / 繼續 / 結束並儲存筆記 / 放棄）與手動補記
+     *   4. 每日、每週、每月（含熱力圖）與按專案統計回顧（含圓餅圖與三層級拆解）
+     *   5. GitHub Secret Gist 免費雲端自動備份與跨裝置智慧合併同步
+     * ============================================================================
+     */
+
+    const STORAGE_KEYS = {
+      PROJECTS: 'ihour_pro_projects_v1',
+      LOGS: 'ihour_pro_logs_v1',
+      TIMER: 'ihour_pro_timer_v1',
+      THEME: 'ihour_pro_theme_v1',
+      GIST: 'ihour_pro_gist_v1'
+    };
+
+    const GIST_FILENAME = 'ihour_pro_cloud_backup.json';
+    const GIST_DESCRIPTION = 'iHour Pro 時間管理雲端備份（私密）';
+
+    const PROJECT_COLORS = [
+      { name: '靛藍', value: '#6366f1' },
+      { name: '翡翠', value: '#10b981' },
+      { name: '琥珀', value: '#f59e0b' },
+      { name: '玫瑰', value: '#f43f5e' },
+      { name: '天藍', value: '#0ea5e9' },
+      { name: '紫羅蘭', value: '#8b5cf6' },
+      { name: '珊瑚橘', value: '#f97316' },
+      { name: '青綠', value: '#14b8a6' }
+    ];
+
+    const PROJECT_ICONS = ['💻', '📚', '🎨', '🗣️', '🏋️', '⚖️', '✍️', '🧠', '📊', '🚀', '🔬', '📂', '⚡', '🎯', '🌱', '🧩'];
+
+    // 全域應用程式狀態
+    const state = {
+      activeTab: 'projects',
+      projects: [],
+      logs: [],
+      timer: {
+        status: 'idle', // 'idle' | 'running' | 'paused'
+        projectId: null,
+        startTime: null,
+        accumulatedSeconds: 0,
+        sessionStartTime: null
+      },
+      gist: {
+        token: '',
+        gistId: '',
+        autoSync: true,
+        lastSyncAt: null,
+        status: 'idle' // 'idle' | 'syncing' | 'synced' | 'error'
+      },
+      stats: {
+        subTab: 'daily', // 'daily' | 'weekly' | 'monthly' | 'project'
+        dailyDate: getTodayStr(),
+        weekOffset: 0,
+        monthDate: getMonthStr(new Date()),
+        projectRange: 'all', // 'all' | 'month' | 'week' | 'day'
+        expandedReviewIds: new Set()
+      },
+      history: {
+        search: '',
+        rootProjectId: 'all'
+      }
+    };
+
+    let timerInterval = null;
+    let autoSyncTimer = null;
+    let pendingCloudBackup = null;
+
+    /* ==========================================================================
+       基礎工具函式、日期計算與 PWA 圖示產生器
+       ========================================================================== */
+
+    /** 動態產生 iOS 主畫面專屬 PNG 圖示（Apple Touch Icon） */
+    function initAppleTouchIcon() {
+      try {
+        const canvas = document.createElement('canvas');
+        canvas.width = 180;
+        canvas.height = 180;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) return;
+
+        const grad = ctx.createLinearGradient(0, 0, 180, 180);
+        grad.addColorStop(0, '#6366f1');
+        grad.addColorStop(1, '#7c3aed');
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, 180, 180);
+
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 12;
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+
+        ctx.beginPath();
+        ctx.arc(90, 90, 52, 0, Math.PI * 2);
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.moveTo(90, 58);
+        ctx.lineTo(90, 90);
+        ctx.lineTo(112, 104);
+        ctx.stroke();
+
+        let link = document.querySelector('link[rel="apple-touch-icon"]');
+        if (!link) {
+          link = document.createElement('link');
+          link.rel = 'apple-touch-icon';
+          document.head.appendChild(link);
+        }
+        link.href = canvas.toDataURL('image/png');
+      } catch (e) {}
+    }
+
+    function uid(prefix = 'id') {
+      return `${prefix}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
+    }
+
+    function esc(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function pad2(n) {
+      return String(Math.floor(Math.abs(n || 0))).padStart(2, '0');
+    }
+
+    function toDateStr(date) {
+      return `${date.getFullYear()}-${pad2(date.getMonth() + 1)}-${pad2(date.getDate())}`;
+    }
+
+    function getTodayStr() {
+      return toDateStr(new Date());
+    }
+
+    function parseDateStr(dateStr) {
+      const [y, m, d] = String(dateStr).split('-').map(Number);
+      return new Date(y, (m || 1) - 1, d || 1);
+    }
+
+    function getMonthStr(date) {
+      return `${date.getFullYear()}-${pad2(date.getMonth() + 1)}`;
+    }
+
+    /** 取得指定週次（以週一為每週起點）的起始時間 */
+    function getWeekStart(date, weekOffset = 0) {
+      const d = new Date(date.getFullYear(), date.getMonth(), date.getDate());
+      const day = d.getDay();
+      const diffToMon = day === 0 ? -6 : 1 - day;
+      d.setDate(d.getDate() + diffToMon + weekOffset * 7);
+      d.setHours(0, 0, 0, 0);
+      return d;
+    }
+
+    function formatClock(totalSeconds) {
+      const s = Math.max(0, Math.floor(totalSeconds || 0));
+      const hrs = Math.floor(s / 3600);
+      const mins = Math.floor((s % 3600) / 60);
+      const secs = s % 60;
+      return `${pad2(hrs)}:${pad2(mins)}:${pad2(secs)}`;
+    }
+
+    function formatDurationHuman(totalSeconds, compact = false) {
+      const s = Math.max(0, Math.round(totalSeconds || 0));
+      if (s === 0) return compact ? '0分' : '0 分鐘';
+      if (s < 60) return compact ? `${s}秒` : `${s} 秒`;
+      const hrs = Math.floor(s / 3600);
+      const mins = Math.floor((s % 3600) / 60);
+      if (hrs === 0) return compact ? `${mins}分` : `${mins} 分鐘`;
+      if (mins === 0) return compact ? `${hrs}時` : `${hrs} 小時`;
+      return compact ? `${hrs}時${mins}分` : `${hrs} 小時 ${mins} 分鐘`;
+    }
+
+    function formatHoursDecimal(totalSeconds, decimals = 1) {
+      return ((totalSeconds || 0) / 3600).toFixed(decimals);
+    }
+
+    function formatDateTimeShort(timestamp) {
+      const d = new Date(timestamp);
+      return `${pad2(d.getMonth() + 1)}/${pad2(d.getDate())} ${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
+    }
+
+    /** 依累積時數回傳 iHour 風格里程碑勳章 */
+    function getMilestoneBadge(hours) {
+      if (hours >= 10000) return { label: '萬時大師', cls: 'bg-amber-500/20 text-amber-600 dark:text-amber-300' };
+      if (hours >= 1000) return { label: '千時專精', cls: 'bg-violet-500/20 text-violet-600 dark:text-violet-300' };
+      if (hours >= 500) return { label: '爐火純青', cls: 'bg-indigo-500/15 text-indigo-600 dark:text-indigo-300' };
+      if (hours >= 100) return { label: '漸入佳境', cls: 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-300' };
+      if (hours >= 20) return { label: '初窺門徑', cls: 'bg-sky-500/15 text-sky-600 dark:text-sky-300' };
+      return { label: '初心起步', cls: 'bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400' };
+    }
+
+    /** 結束計時儲存時播放輕柔提示音 */
+    function playChime() {
+      try {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) return;
+        const ctx = new AudioCtx();
+        const now = ctx.currentTime;
+        [523.25, 659.25, 783.99].forEach((freq, i) => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(freq, now + i * 0.11);
+          gain.gain.setValueAtTime(0.001, now + i * 0.11);
+          gain.gain.exponentialRampToValueAtTime(0.12, now + i * 0.11 + 0.03);
+          gain.gain.exponentialRampToValueAtTime(0.0001, now + i * 0.11 + 0.45);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(now + i * 0.11);
+          osc.stop(now + i * 0.11 + 0.46);
+        });
+      } catch (e) {}
+    }
+
+    /* ==========================================================================
+       資料持久化與預設範例資料
+       ========================================================================== */
+
+    function createDemoData() {
+      const now = Date.now();
+      const projects = [
+        { id: 'p_law', parentId: null, level: 1, name: '司律1600', color: '#0ea5e9', icon: '📚', targetHours: 1600, collapsed: false, createdAt: now },
+        { id: 'p_law_pub', parentId: 'p_law', level: 2, name: '憲法行政法', color: '#0ea5e9', icon: '🎨', targetHours: 320, collapsed: false, createdAt: now + 1 },
+        { id: 'p_law_civ', parentId: 'p_law', level: 2, name: '民法民訴', color: '#0ea5e9', icon: '🗣️', targetHours: 480, collapsed: false, createdAt: now + 2 },
+        { id: 'p_law_cri', parentId: 'p_law', level: 2, name: '刑法刑訴', color: '#0ea5e9', icon: '📂', targetHours: 320, collapsed: false, createdAt: now + 3 },
+        { id: 'p_law_com', parentId: 'p_law', level: 2, name: '公司保險證交', color: '#0ea5e9', icon: '📂', targetHours: 160, collapsed: false, createdAt: now + 4 },
+        { id: 'p_law_opt', parentId: 'p_law', level: 2, name: '選試科目', color: '#0ea5e9', icon: '📂', targetHours: 160, collapsed: false, createdAt: now + 5 },
+        { id: 'p_law_misc', parentId: 'p_law', level: 2, name: '一試小科與國文', color: '#0ea5e9', icon: '📂', targetHours: 160, collapsed: false, createdAt: now + 6 }
+      ];
+
+      return { projects, logs: [] };
+    }
+
+    function loadState() {
+      try {
+        const rawProjects = localStorage.getItem(STORAGE_KEYS.PROJECTS);
+        const rawLogs = localStorage.getItem(STORAGE_KEYS.LOGS);
+        const rawTimer = localStorage.getItem(STORAGE_KEYS.TIMER);
+        const rawGist = localStorage.getItem(STORAGE_KEYS.GIST);
+
+        if (rawProjects && rawLogs) {
+          state.projects = JSON.parse(rawProjects);
+          state.logs = JSON.parse(rawLogs);
+        } else {
+          const demo = createDemoData();
+          state.projects = demo.projects;
+          state.logs = demo.logs;
+          saveProjects(false);
+          saveLogs(false);
+        }
+
+        if (rawTimer) {
+          state.timer = { ...state.timer, ...JSON.parse(rawTimer) };
+        }
+
+        if (rawGist) {
+          const parsedGist = JSON.parse(rawGist);
+          state.gist = {
+            ...state.gist,
+            token: parsedGist.token || '',
+            gistId: parsedGist.gistId || '',
+            autoSync: parsedGist.autoSync !== false,
+            lastSyncAt: parsedGist.lastSyncAt || null,
+            status: parsedGist.token ? 'synced' : 'idle'
+          };
+        }
+
+        if (!state.timer.projectId || !getProjectById(state.timer.projectId)) {
+          state.timer.projectId = state.projects[0]?.id || null;
+          if (state.timer.status !== 'idle') {
+            state.timer.status = 'idle';
+            state.timer.accumulatedSeconds = 0;
+            state.timer.startTime = null;
+          }
+        }
+
+        if (state.projects.length > 0) {
+          const firstRoot = state.projects.find(p => p.level === 1);
+          if (firstRoot) state.stats.expandedReviewIds.add(firstRoot.id);
+        }
+      } catch (err) {
+        console.error('載入本機資料失敗，已載入預設資料：', err);
+        const demo = createDemoData();
+        state.projects = demo.projects;
+        state.logs = demo.logs;
+      }
+    }
+
+    function saveProjects(triggerCloud = true) {
+      try { localStorage.setItem(STORAGE_KEYS.PROJECTS, JSON.stringify(state.projects)); } catch (e) {}
+      if (triggerCloud) scheduleAutoSync();
+    }
+
+    function saveLogs(triggerCloud = true) {
+      try { localStorage.setItem(STORAGE_KEYS.LOGS, JSON.stringify(state.logs)); } catch (e) {}
+      if (triggerCloud) scheduleAutoSync();
+    }
+
+    function saveTimer() {
+      try { localStorage.setItem(STORAGE_KEYS.TIMER, JSON.stringify(state.timer)); } catch (e) {}
+    }
+
+    function saveGistConfig() {
+      try {
+        localStorage.setItem(STORAGE_KEYS.GIST, JSON.stringify({
+          token: state.gist.token,
+          gistId: state.gist.gistId,
+          autoSync: state.gist.autoSync,
+          lastSyncAt: state.gist.lastSyncAt
+        }));
+      } catch (e) {}
+      updateCloudStatusUI();
+    }
+
+    /* ==========================================================================
+       GitHub 私密 Gist 雲端備份與跨裝置同步引擎
+       ========================================================================== */
+
+    function getGistHeaders(token) {
+      return {
+        'Authorization': `Bearer ${token.trim()}`,
+        'Accept': 'application/vnd.github+json',
+        'Content-Type': 'application/json'
+      };
+    }
+
+    /** 自動搜尋該 GitHub 帳號下既有的 iHour Pro 備份 Gist（換手機免複製 ID） */
+    async function findExistingBackupGist(token) {
+      const res = await fetch('https://api.github.com/gists?per_page=100', {
+        method: 'GET',
+        headers: getGistHeaders(token)
+      });
+      if (!res.ok) {
+        if (res.status === 401) throw new Error('Token 無效或已過期，請重新確認');
+        if (res.status === 403) throw new Error('Token 權限不足，請確認已勾選 gist 權限');
+        throw new Error(`無法讀取 Gist 清單 (HTTP ${res.status})`);
+      }
+      const list = await res.json();
+      const found = list.find(g => g.files && Object.prototype.hasOwnProperty.call(g.files, GIST_FILENAME));
+      return found ? found.id : null;
+    }
+
+    /** 上傳本機資料到 GitHub Secret Gist */
+    async function pushToGist({ silent = false, customToken = null, customGistId = null } = {}) {
+      const token = (customToken ?? state.gist.token).trim();
+      if (!token) {
+        if (!silent) showToast('請先輸入 GitHub Personal Access Token', 'error');
+        return false;
+      }
+
+      state.gist.status = 'syncing';
+      updateCloudStatusUI();
+
+      try {
+        let gistId = (customGistId ?? state.gist.gistId).trim();
+
+        // 若尚未綁定 Gist ID，先搜尋雲端是否已有備份檔，避免重複建立
+        if (!gistId) {
+          const existingId = await findExistingBackupGist(token);
+          if (existingId) gistId = existingId;
+        }
+
+        const payload = {
+          app: 'iHour Pro',
+          version: 2,
+          updatedAt: Date.now(),
+          projects: state.projects,
+          logs: state.logs
+        };
+
+        const body = {
+          description: GIST_DESCRIPTION,
+          files: {
+            [GIST_FILENAME]: {
+              content: JSON.stringify(payload, null, 2)
+            }
+          }
+        };
+
+        let res;
+        if (gistId) {
+          res = await fetch(`https://api.github.com/gists/${encodeURIComponent(gistId)}`, {
+            method: 'PATCH',
+            headers: getGistHeaders(token),
+            body: JSON.stringify(body)
+          });
+          // 若舊的 Gist 被使用者手動刪除 (404)，自動建立一個新的私密 Gist
+          if (res.status === 404) {
+            gistId = '';
+            res = await fetch('https://api.github.com/gists', {
+              method: 'POST',
+              headers: getGistHeaders(token),
+              body: JSON.stringify({ ...body, public: false })
+            });
+          }
+        } else {
+          res = await fetch('https://api.github.com/gists', {
+            method: 'POST',
+            headers: getGistHeaders(token),
+            body: JSON.stringify({ ...body, public: false })
+          });
+        }
+
+        if (!res.ok) {
+          if (res.status === 401) throw new Error('Token 無效或已過期，請重新檢查');
+          if (res.status === 403) throw new Error('權限不足，請確認 Token 已勾選 gist 權限');
+          throw new Error(`上傳失敗 (HTTP ${res.status})`);
+        }
+
+        const result = await res.json();
+        state.gist.token = token;
+        state.gist.gistId = result.id;
+        state.gist.lastSyncAt = Date.now();
+        state.gist.status = 'synced';
+        saveGistConfig();
+
+        if (!silent) {
+          showToast('☁️ 已成功備份至你的 GitHub 私密 Gist！', 'success');
+        }
+        return true;
+      } catch (err) {
+        console.error('Gist 上傳錯誤：', err);
+        state.gist.status = 'error';
+        updateCloudStatusUI();
+        if (!silent) showToast(`雲端備份失敗：${err.message}`, 'error');
+        return false;
+      }
+    }
+
+    /** 從 GitHub 私密 Gist 下載備份，並讓使用者選擇「智慧合併」或「完整覆蓋」 */
+    async function pullFromGist({ customToken = null, customGistId = null } = {}) {
+      const token = (customToken ?? state.gist.token).trim();
+      if (!token) {
+        showToast('請先輸入 GitHub Personal Access Token', 'error');
+        return;
+      }
+
+      state.gist.status = 'syncing';
+      updateCloudStatusUI();
+
+      try {
+        let gistId = (customGistId ?? state.gist.gistId).trim();
+        if (!gistId) {
+          gistId = await findExistingBackupGist(token);
+        }
+        if (!gistId) {
+          state.gist.status = 'idle';
+          updateCloudStatusUI();
+          showToast('雲端尚未找到備份檔，請先點「上傳備份」建立第一份備份', 'info');
+          return;
+        }
+
+        const res = await fetch(`https://api.github.com/gists/${encodeURIComponent(gistId)}`, {
+          method: 'GET',
+          headers: getGistHeaders(token)
+        });
+        if (!res.ok) {
+          if (res.status === 401) throw new Error('Token 無效或已過期');
+          if (res.status === 404) throw new Error('找不到指定的 Gist ID，請清空 ID 欄位讓系統自動搜尋');
+          throw new Error(`下載失敗 (HTTP ${res.status})`);
+        }
+
+        const gistData = await res.json();
+        const file = gistData.files?.[GIST_FILENAME];
+        if (!file) throw new Error(`此 Gist 內不含 ${GIST_FILENAME} 備份檔`);
+
+        let contentStr = file.content;
+        if (file.truncated && file.raw_url) {
+          const rawRes = await fetch(file.raw_url);
+          contentStr = await rawRes.text();
+        }
+
+        const parsed = JSON.parse(contentStr);
+        if (!Array.isArray(parsed.projects) || !Array.isArray(parsed.logs)) {
+          throw new Error('雲端備份檔格式不正確');
+        }
+
+        // 先記下有效的 Token 與 Gist ID
+        state.gist.token = token;
+        state.gist.gistId = gistData.id;
+        state.gist.status = 'synced';
+        saveGistConfig();
+
+        pendingCloudBackup = parsed;
+        openCloudRestoreChoiceModal(parsed);
+      } catch (err) {
+        console.error('Gist 下載錯誤：', err);
+        state.gist.status = 'error';
+        updateCloudStatusUI();
+        showToast(`雲端下載失敗：${err.message}`, 'error');
+      }
+    }
+
+    /** 彈窗讓使用者選擇：智慧合併（不丟失任一裝置紀錄）或 以雲端覆蓋本機 */
+    function openCloudRestoreChoiceModal(cloudData) {
+      const updatedTxt = cloudData.updatedAt ? formatDateTimeShort(cloudData.updatedAt) : '未知時間';
+      openModal(`
+        <div class="p-6">
+          <div class="flex items-center justify-between mb-3">
+            <h3 class="text-lg font-bold">已取得雲端備份</h3>
+            <button onclick="closeModal()" class="p-1.5 rounded-xl text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800">✕</button>
+          </div>
+
+          <div class="rounded-2xl bg-slate-50 dark:bg-slate-800/70 p-4 mb-4 border border-slate-200/70 dark:border-slate-700/70 text-xs space-y-1.5">
+            <div class="flex justify-between">
+              <span class="text-slate-500">雲端更新時間</span>
+              <span class="font-bold tabular-nums">${esc(updatedTxt)}</span>
+            </div>
+            <div class="flex justify-between">
+              <span class="text-slate-500">雲端資料內容</span>
+              <span class="font-bold text-indigo-600 dark:text-indigo-400">${cloudData.projects.length} 個專案 · ${cloudData.logs.length} 筆紀錄</span>
+            </div>
+            <div class="flex justify-between">
+              <span class="text-slate-500">本機目前資料</span>
+              <span class="font-semibold">${state.projects.length} 個專案 · ${state.logs.length} 筆紀錄</span>
+            </div>
+          </div>
+
+          <div class="space-y-2.5">
+            <button onclick="applyCloudRestore('merge')" class="w-full p-3.5 rounded-2xl bg-indigo-600 hover:bg-indigo-700 text-white text-left transition-colors shadow-sm">
+              <div class="text-sm font-bold">✨ 智慧合併（推薦）</div>
+              <div class="text-[11px] text-indigo-100 mt-0.5">保留雲端與本機兩邊的紀錄並自動去除重複，合併後同步回雲端</div>
+            </button>
+
+            <button onclick="applyCloudRestore('overwrite')" class="w-full p-3.5 rounded-2xl border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 text-left transition-colors">
+              <div class="text-sm font-bold">⬇️ 以雲端完整覆蓋本機</div>
+              <div class="text-[11px] text-slate-400 mt-0.5">捨棄本機現有資料（如預設範例），完全還原成雲端版本</div>
+            </button>
+          </div>
+
+          <button onclick="closeModal()" class="w-full mt-4 py-2 rounded-xl text-xs font-semibold text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800">取消</button>
+        </div>
+      `);
+    }
+
+    async function applyCloudRestore(mode) {
+      if (!pendingCloudBackup) return;
+      const cloud = pendingCloudBackup;
+      pendingCloudBackup = null;
+
+      if (mode === 'overwrite') {
+        state.projects = cloud.projects;
+        state.logs = cloud.logs;
+        state.logs.sort((a, b) => b.startTime - a.startTime);
+        state.timer = { status: 'idle', projectId: state.projects[0]?.id || null, startTime: null, accumulatedSeconds: 0, sessionStartTime: null };
+        saveProjects(false);
+        saveLogs(false);
+        saveTimer();
+        state.gist.lastSyncAt = Date.now();
+        saveGistConfig();
+        closeModal();
+        showToast('已以雲端備份完整還原本機資料！', 'success');
+        renderAll();
+      } else {
+        // 智慧合併：依 ID 聯集專案與紀錄（雲端優先保留相同 ID 的最新設定，並保留兩邊獨有紀錄）
+        const projMap = new Map();
+        for (const p of state.projects) projMap.set(p.id, p);
+        for (const p of cloud.projects) projMap.set(p.id, p);
+        state.projects = [...projMap.values()];
+
+        const logMap = new Map();
+        for (const l of state.logs) logMap.set(l.id, l);
+        for (const l of cloud.logs) logMap.set(l.id, l);
+        state.logs = [...logMap.values()].sort((a, b) => b.startTime - a.startTime);
+
+        if (!state.timer.projectId || !getProjectById(state.timer.projectId)) {
+          state.timer.projectId = state.projects[0]?.id || null;
+        }
+        saveProjects(false);
+        saveLogs(false);
+        saveTimer();
+        closeModal();
+        renderAll();
+        showToast('已完成智慧合併，正在將合併結果同步回雲端...', 'info');
+        await pushToGist({ silent: false });
+      }
+    }
+
+    /** 防抖自動備份：資料變更 1.5 秒後靜默同步至 GitHub Gist */
+    function scheduleAutoSync() {
+      if (!state.gist.token || !state.gist.autoSync) return;
+      if (autoSyncTimer) clearTimeout(autoSyncTimer);
+      autoSyncTimer = setTimeout(() => {
+        pushToGist({ silent: true });
+      }, 1500);
+    }
+
+    /** 更新側邊欄與手機頂部列的雲端同步燈號 */
+    function updateCloudStatusUI() {
+      const hasToken = Boolean(state.gist.token);
+      const status = state.gist.status;
+
+      const dDot = document.getElementById('desktop-cloud-dot');
+      const dLabel = document.getElementById('desktop-cloud-label');
+      const mDot = document.getElementById('mobile-cloud-dot');
+
+      let dotClass = 'bg-slate-300 dark:bg-slate-600';
+      let labelText = '雲端備份：未連結';
+
+      if (hasToken) {
+        if (status === 'syncing') {
+          dotClass = 'bg-indigo-500 animate-ping';
+          labelText = '雲端同步中...';
+        } else if (status === 'error') {
+          dotClass = 'bg-rose-500';
+          labelText = '雲端同步異常';
+        } else {
+          dotClass = 'bg-emerald-500';
+          labelText = state.gist.lastSyncAt
+            ? `已備份 ${formatDateTimeShort(state.gist.lastSyncAt)}`
+            : '雲端已連結';
+        }
+      }
+
+      if (dDot) dDot.className = `w-2 h-2 rounded-full flex-shrink-0 ${dotClass}`;
+      if (dLabel) dLabel.textContent = labelText;
+      if (mDot) mDot.className = `absolute top-1.5 right-1.5 w-2 h-2 rounded-full ${dotClass}`;
+    }
+
+    /** 開啟 GitHub 私密 Gist 雲端同步設定彈窗 */
+    function openGistSyncModal() {
+      const g = state.gist;
+      const connected = Boolean(g.token);
+
+      openModal(`
+        <div class="p-6 max-h-[90vh] overflow-y-auto">
+          <div class="flex items-center justify-between mb-4">
+            <div class="flex items-center gap-2">
+              <span class="text-xl">☁️</span>
+              <h3 class="text-lg font-bold">GitHub 私密 Gist 雲端同步</h3>
+            </div>
+            <button onclick="closeModal()" class="p-1.5 rounded-xl text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800">✕</button>
+          </div>
+
+          <!-- 狀態條 -->
+          <div class="rounded-2xl p-3.5 mb-4 border ${connected ? 'bg-emerald-50/70 dark:bg-emerald-950/30 border-emerald-200 dark:border-emerald-900/60' : 'bg-slate-50 dark:bg-slate-800/60 border-slate-200 dark:border-slate-700'}">
+            <div class="flex items-center justify-between text-xs">
+              <span class="font-bold ${connected ? 'text-emerald-700 dark:text-emerald-400' : 'text-slate-600 dark:text-slate-300'}">
+                ${connected ? '✅ 已連結 GitHub 私密雲端' : '尚未設定雲端備份'}
+              </span>
+              <span class="text-slate-500 tabular-nums">${g.lastSyncAt ? `上次同步：${formatDateTimeShort(g.lastSyncAt)}` : ''}</span>
+            </div>
+            <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
+              🔒 你的 Token 僅安全存在本機瀏覽器中，不會寫入公開網頁程式碼；備份檔會存成僅你可見的 <strong>Secret Gist</strong>。
+            </p>
+          </div>
+
+          <div class="space-y-3.5">
+            <div>
+              <div class="flex items-center justify-between mb-1">
+                <label class="text-xs font-semibold text-slate-600 dark:text-slate-300">GitHub Personal Access Token *</label>
+                <button type="button" onclick="toggleTokenVisibility()" class="text-[11px] text-indigo-600 dark:text-indigo-400 hover:underline">顯示/隱藏</button>
+              </div>
+              <input id="gist-token-input" type="password" value="${esc(g.token)}" placeholder="貼上 ghp_ 開頭的 Token（僅需 gist 權限）" class="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3.5 py-2.5 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+            </div>
+
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Gist ID（選填，留空會自動尋找或建立）</label>
+              <input id="gist-id-input" type="text" value="${esc(g.gistId)}" placeholder="留空即可，系統會自動配對你的備份檔" class="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3.5 py-2 text-xs font-mono focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+            </div>
+
+            <label class="flex items-center justify-between p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 cursor-pointer">
+              <div>
+                <div class="text-xs font-bold">自動雲端備份</div>
+                <div class="text-[11px] text-slate-400">每次完成計時或修改專案時自動上傳備份</div>
+              </div>
+              <input id="gist-autosync-input" type="checkbox" ${g.autoSync ? 'checked' : ''} class="w-4 h-4 accent-indigo-600 rounded" />
+            </label>
+          </div>
+
+          <!-- 快速操作按鈕 -->
+          <div class="grid grid-cols-2 gap-2.5 mt-5">
+            <button onclick="handleGistPushClick()" class="py-2.5 px-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs sm:text-sm font-bold shadow-sm transition-colors">
+              ⬆️ 上傳備份到雲端
+            </button>
+            <button onclick="handleGistPullClick()" class="py-2.5 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-bold shadow-sm transition-colors">
+              ⬇️ 從雲端下載同步
+            </button>
+          </div>
+
+          ${connected ? `
+            <button onclick="disconnectGist()" class="w-full mt-2.5 py-2 rounded-xl border border-rose-200 dark:border-rose-900/60 text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30 text-xs font-semibold transition-colors">
+              中斷連結並清除本機 Token
+            </button>
+          ` : ''}
+
+          <!-- 快速教學折疊 -->
+          <details class="mt-4 rounded-xl border border-slate-200/80 dark:border-slate-800 p-3 text-xs text-slate-500 dark:text-slate-400">
+            <summary class="font-bold text-slate-700 dark:text-slate-200 cursor-pointer">📖 如何免費取得 GitHub Token？（只要 1 分鐘）</summary>
+            <ol class="list-decimal pl-4 mt-2 space-y-1 leading-relaxed">
+              <li>登入 GitHub → 點右上角頭像 → <strong>Settings</strong>。</li>
+              <li>左側拉到最底下點 <strong>Developer settings</strong>。</li>
+              <li>點 <strong>Personal access tokens → Tokens (classic)</strong>。</li>
+              <li>點 <strong>Generate new token (classic)</strong>，名稱填 <code>iHour Pro</code>。</li>
+              <li>權限<strong>只勾選 <code>gist</code> 這一格</strong>，最底下按 Generate token 並複製 <code>ghp_...</code> 貼回上方即可！</li>
+            </ol>
+          </details>
+        </div>
+      `);
+    }
+
+    function toggleTokenVisibility() {
+      const inp = document.getElementById('gist-token-input');
+      if (inp) inp.type = inp.type === 'password' ? 'text' : 'password';
+    }
+
+    async function handleGistPushClick() {
+      const token = document.getElementById('gist-token-input')?.value.trim() || '';
+      const gistId = document.getElementById('gist-id-input')?.value.trim() || '';
+      const autoSync = Boolean(document.getElementById('gist-autosync-input')?.checked);
+      state.gist.autoSync = autoSync;
+      const ok = await pushToGist({ silent: false, customToken: token, customGistId: gistId });
+      if (ok) openGistSyncModal();
+    }
+
+    async function handleGistPullClick() {
+      const token = document.getElementById('gist-token-input')?.value.trim() || '';
+      const gistId = document.getElementById('gist-id-input')?.value.trim() || '';
+      const autoSync = Boolean(document.getElementById('gist-autosync-input')?.checked);
+      state.gist.autoSync = autoSync;
+      await pullFromGist({ customToken: token, customGistId: gistId });
+    }
+
+    function disconnectGist() {
+      openConfirmModal({
+        title: '中斷雲端同步連結？',
+        message: '這只會清除儲存在這台裝置上的 GitHub Token，不會刪除你本機或 GitHub Gist 上的任何時間紀錄。',
+        confirmText: '確定中斷',
+        confirmClass: 'bg-rose-600 hover:bg-rose-700 text-white',
+        onConfirm: () => {
+          state.gist = { token: '', gistId: '', autoSync: true, lastSyncAt: null, status: 'idle' };
+          saveGistConfig();
+          showToast('已清除本機雲端同步設定', 'info');
+        }
+      });
+    }
+
+    /* ==========================================================================
+       專案樹狀結構查詢與時間彙總引擎（支援 L1 / L2 / L3）
+       ========================================================================== */
+
+    function getProjectById(id) {
+      return state.projects.find(p => p.id === id) || null;
+    }
+
+    function getChildren(parentId) {
+      return state.projects.filter(p => p.parentId === parentId);
+    }
+
+    function getRootProjects() {
+      return state.projects.filter(p => p.level === 1 || p.parentId === null);
+    }
+
+    function getSubtreeIds(projectId) {
+      const ids = [projectId];
+      const children = getChildren(projectId);
+      for (const child of children) {
+        ids.push(...getSubtreeIds(child.id));
+      }
+      return ids;
+    }
+
+    function getProjectPath(projectId) {
+      const path = [];
+      let curr = getProjectById(projectId);
+      let guard = 0;
+      while (curr && guard < 5) {
+        path.unshift(curr);
+        curr = curr.parentId ? getProjectById(curr.parentId) : null;
+        guard++;
+      }
+      return path;
+    }
+
+    function getProjectColor(projectId) {
+      const path = getProjectPath(projectId);
+      return path[0]?.color || '#6366f1';
+    }
+
+    function getRootId(projectId) {
+      const path = getProjectPath(projectId);
+      return path[0]?.id || projectId;
+    }
+
+    function getSubtreeSeconds(projectId, logsSource = state.logs) {
+      const idSet = new Set(getSubtreeIds(projectId));
+      return logsSource.reduce((sum, l) => sum + (idSet.has(l.projectId) ? l.durationSeconds : 0), 0);
+    }
+
+    function getDirectSeconds(projectId, logsSource = state.logs) {
+      return logsSource.reduce((sum, l) => sum + (l.projectId === projectId ? l.durationSeconds : 0), 0);
+    }
+
+    /** 計算指定專案（含底下子專案）自首次計時以來的平均每月、每週、每日時數 */
+    function getProjectAverageStats(projectId) {
+      const idSet = new Set(getSubtreeIds(projectId));
+      const projLogs = state.logs.filter(l => idSet.has(l.projectId));
+
+      if (projLogs.length === 0) {
+        return {
+          hasData: false,
+          firstDateStr: null,
+          daysSpan: 0,
+          avgDailySec: 0,
+          avgWeeklySec: 0,
+          avgMonthlySec: 0
+        };
+      }
+
+      let totalSec = 0;
+      let minStart = Infinity;
+      let maxStart = -Infinity;
+      for (const l of projLogs) {
+        totalSec += l.durationSeconds;
+        if (l.startTime < minStart) minStart = l.startTime;
+        if (l.startTime > maxStart) maxStart = l.startTime;
+      }
+
+      const firstDate = new Date(minStart);
+      const firstDay = new Date(firstDate.getFullYear(), firstDate.getMonth(), firstDate.getDate());
+      const now = new Date();
+      const todayDay = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+      const latestDate = new Date(maxStart);
+      const latestDay = new Date(latestDate.getFullYear(), latestDate.getMonth(), latestDate.getDate());
+      const endDay = latestDay > todayDay ? latestDay : todayDay;
+
+      // 自首次計時日至今的涵蓋天數（含首尾至少 1 天），週數與月數下限為 1 避免初期失真放大
+      const daysSpan = Math.max(1, Math.floor((endDay - firstDay) / 86400000) + 1);
+      const weeksSpan = Math.max(1, daysSpan / 7);
+      const monthsSpan = Math.max(1, daysSpan / 30);
+
+      return {
+        hasData: true,
+        firstDateStr: `${firstDay.getFullYear()}/${pad2(firstDay.getMonth() + 1)}/${pad2(firstDay.getDate())}`,
+        daysSpan,
+        avgDailySec: totalSec / daysSpan,
+        avgWeeklySec: totalSec / weeksSpan,
+        avgMonthlySec: totalSec / monthsSpan
+      };
+    }
+
+    /** 格式化平均時數（未滿 1 小時顯示兩位小數，滿 1 小時顯示一位小數） */
+    function formatAvgHours(sec) {
+      if (!sec || sec <= 0) return '0.0 小時';
+      const hrs = sec / 3600;
+      return `${hrs < 1 ? hrs.toFixed(2) : hrs.toFixed(1)} 小時`;
+    }
+
+    function formatProjectPathText(projectId) {
+      const path = getProjectPath(projectId);
+      if (path.length === 0) return '未分類專案';
+      return path.map(p => p.name).join(' › ');
+    }
+
+    function getLevelLabel(level) {
+      if (level === 1) return '大專案';
+      if (level === 2) return '分支專案';
+      return '再分支專案';
+    }
+
+    /* ==========================================================================
+       計時器核心引擎（背景精準計時）
+       ========================================================================== */
+
+    function getCurrentTimerSeconds() {
+      const t = state.timer;
+      if (t.status === 'idle') return 0;
+      if (t.status === 'paused') return t.accumulatedSeconds;
+      if (t.status === 'running' && t.startTime) {
+        return t.accumulatedSeconds + (Date.now() - t.startTime) / 1000;
+      }
+      return t.accumulatedSeconds;
+    }
+
+    function startTimerForProject(projectId) {
+      if (!getProjectById(projectId)) {
+        showToast('請先建立或選擇一個專案', 'error');
+        return;
+      }
+      if (state.timer.status !== 'idle' && state.timer.projectId !== projectId) {
+        openConfirmModal({
+          title: '已有進行中的計時任務',
+          message: `目前「${formatProjectPathText(state.timer.projectId)}」正在計時中（${formatClock(getCurrentTimerSeconds())}）。要切換到計時器頁面先結束或暫停嗎？`,
+          confirmText: '前往計時器',
+          confirmClass: 'bg-indigo-600 hover:bg-indigo-700 text-white',
+          onConfirm: () => switchTab('timer')
+        });
+        return;
+      }
+
+      state.timer.projectId = projectId;
+      if (state.timer.status === 'idle') {
+        state.timer.status = 'running';
+        state.timer.accumulatedSeconds = 0;
+        state.timer.startTime = Date.now();
+        state.timer.sessionStartTime = Date.now();
+        saveTimer();
+        showToast(`開始專注：${formatProjectPathText(projectId)}`, 'success');
+      } else if (state.timer.status === 'paused') {
+        state.timer.status = 'running';
+        state.timer.startTime = Date.now();
+        saveTimer();
+        showToast('已繼續計時', 'info');
+      }
+
+      switchTab('timer');
+      updateTimerTickUI();
+    }
+
+    function startOrResumeTimer() {
+      if (!state.timer.projectId || !getProjectById(state.timer.projectId)) {
+        showToast('請先選擇要計時的專案', 'error');
+        return;
+      }
+      if (state.timer.status === 'idle') {
+        state.timer.status = 'running';
+        state.timer.accumulatedSeconds = 0;
+        state.timer.startTime = Date.now();
+        state.timer.sessionStartTime = Date.now();
+        showToast('計時已開始，保持專注！', 'success');
+      } else if (state.timer.status === 'paused') {
+        state.timer.status = 'running';
+        state.timer.startTime = Date.now();
+        showToast('繼續計時中', 'info');
+      }
+      saveTimer();
+      renderTimerView();
+      updateTimerTickUI();
+    }
+
+    function toggleTimerPause() {
+      if (state.timer.status === 'running') {
+        state.timer.accumulatedSeconds = getCurrentTimerSeconds();
+        state.timer.startTime = null;
+        state.timer.status = 'paused';
+        saveTimer();
+        showToast('計時已暫停', 'info');
+      } else if (state.timer.status === 'paused') {
+        state.timer.status = 'running';
+        state.timer.startTime = Date.now();
+        saveTimer();
+        showToast('已繼續計時', 'success');
+      }
+      if (state.activeTab === 'timer') renderTimerView();
+      updateTimerTickUI();
+    }
+
+    function discardTimer() {
+      openConfirmModal({
+        title: '放棄本次計時？',
+        message: `本次已計時 ${formatClock(getCurrentTimerSeconds())}，放棄後將不會儲存至統計與日誌中。`,
+        confirmText: '確定放棄',
+        confirmClass: 'bg-rose-600 hover:bg-rose-700 text-white',
+        onConfirm: () => {
+          state.timer.status = 'idle';
+          state.timer.accumulatedSeconds = 0;
+          state.timer.startTime = null;
+          state.timer.sessionStartTime = null;
+          saveTimer();
+          showToast('已放棄本次計時', 'info');
+          renderAll();
+        }
+      });
+    }
+
+    function openFinishTimerModal() {
+      const elapsed = Math.max(1, Math.round(getCurrentTimerSeconds()));
+      const wasRunning = state.timer.status === 'running';
+      if (wasRunning) {
+        state.timer.accumulatedSeconds = getCurrentTimerSeconds();
+        state.timer.startTime = null;
+        state.timer.status = 'paused';
+        saveTimer();
+        updateTimerTickUI();
+      }
+
+      const pathText = formatProjectPathText(state.timer.projectId);
+      const color = getProjectColor(state.timer.projectId);
+
+      openModal(`
+        <div class="p-6">
+          <div class="flex items-center justify-between mb-4">
+            <h3 class="text-lg font-bold">結束計時並儲存紀錄</h3>
+            <button onclick="closeModal()" class="p-1.5 rounded-xl text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800">✕</button>
+          </div>
+
+          <div class="rounded-2xl bg-slate-50 dark:bg-slate-800/70 p-4 mb-4 border border-slate-200/70 dark:border-slate-700/70">
+            <div class="flex items-center gap-2 text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">
+              <span class="w-2.5 h-2.5 rounded-full" style="background:${color}"></span>
+              <span>${esc(pathText)}</span>
+            </div>
+            <div class="text-3xl font-mono font-extrabold tabular-nums text-indigo-600 dark:text-indigo-400">${formatClock(elapsed)}</div>
+            <div class="text-xs text-slate-500 dark:text-slate-400 mt-1">約 ${formatDurationHuman(elapsed)}</div>
+          </div>
+
+          <div class="mb-5">
+            <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">專注備註 / 成果心得（選填）</label>
+            <textarea id="finish-note-input" rows="3" placeholder="記錄這段時間完成了什麼、有什麼收穫..." class="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"></textarea>
+          </div>
+
+          <div class="flex items-center gap-2.5">
+            <button onclick="closeModal()" class="flex-1 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 text-sm font-semibold hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors">取消返回</button>
+            <button onclick="confirmFinishTimer(${elapsed})" class="flex-1 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold shadow-sm transition-colors">儲存這次投資</button>
+          </div>
+        </div>
+      `);
+      setTimeout(() => document.getElementById('finish-note-input')?.focus(), 80);
+    }
+
+    function confirmFinishTimer(durationSeconds) {
+      const note = document.getElementById('finish-note-input')?.value.trim() || '';
+      const endTime = Date.now();
+      const startTime = state.timer.sessionStartTime || (endTime - durationSeconds * 1000);
+
+      const newLog = {
+        id: uid('log'),
+        projectId: state.timer.projectId,
+        startTime,
+        endTime,
+        durationSeconds: Math.max(1, Math.round(durationSeconds)),
+        note
+      };
+
+      state.logs.unshift(newLog);
+      state.logs.sort((a, b) => b.startTime - a.startTime);
+      saveLogs(true);
+
+      state.timer.status = 'idle';
+      state.timer.accumulatedSeconds = 0;
+      state.timer.startTime = null;
+      state.timer.sessionStartTime = null;
+      saveTimer();
+
+      closeModal();
+      playChime();
+      showToast(`太棒了！已為「${getProjectById(newLog.projectId)?.name || '專案'}」存入 ${formatDurationHuman(newLog.durationSeconds)}`, 'success');
+      renderAll();
+    }
+
+    function updateTimerTickUI() {
+      const sec = getCurrentTimerSeconds();
+      const clockStr = formatClock(sec);
+      const isActive = state.timer.status !== 'idle';
+      const isRunning = state.timer.status === 'running';
+
+      document.title = isActive
+        ? `${isRunning ? '⏱' : '⏸'} ${clockStr} · iHour Pro`
+        : 'iHour Pro · 多層級時間投資計時器';
+
+      const navBadge = document.getElementById('nav-timer-badge');
+      const mobileDot = document.getElementById('mobile-timer-dot');
+      if (navBadge) {
+        navBadge.classList.toggle('hidden', !isActive);
+        navBadge.textContent = isRunning ? clockStr : '已暫停';
+        navBadge.className = `px-2 py-0.5 text-[10px] font-mono font-bold rounded-full text-white ${isRunning ? 'bg-emerald-500 animate-pulse' : 'bg-amber-500'}`;
+      }
+      if (mobileDot) mobileDot.classList.toggle('hidden', !isActive);
+
+      const mainClock = document.getElementById('timer-main-clock');
+      if (mainClock) mainClock.textContent = clockStr;
+
+      const ringCircle = document.getElementById('timer-progress-ring');
+      if (ringCircle) {
+        const radius = 114;
+        const circumference = 2 * Math.PI * radius;
+        const progress = (sec % 3600) / 3600;
+        const offset = circumference * (1 - progress);
+        ringCircle.style.strokeDasharray = `${circumference}`;
+        ringCircle.style.strokeDashoffset = `${offset}`;
+      }
+
+      const floatBar = document.getElementById('floating-timer-bar');
+      if (floatBar) {
+        const shouldShow = isActive && state.activeTab !== 'timer';
+        floatBar.classList.toggle('hidden', !shouldShow);
+        if (shouldShow) {
+          document.getElementById('float-project-path').textContent = formatProjectPathText(state.timer.projectId);
+          document.getElementById('float-timer-display').textContent = clockStr;
+          const dot = document.getElementById('float-status-dot');
+          dot.className = isRunning
+            ? 'w-2.5 h-2.5 rounded-full bg-emerald-400 animate-ping flex-shrink-0'
+            : 'w-2.5 h-2.5 rounded-full bg-amber-400 flex-shrink-0';
+          document.getElementById('float-pause-btn').textContent = isRunning ? '暫停' : '繼續';
+        }
+      }
+    }
+
+    /* ==========================================================================
+       視圖 1：專案與目標管理
+       ========================================================================== */
+
+    function renderProjectsView() {
+      const container = document.getElementById('view-projects');
+      const todayStr = getTodayStr();
+      const weekStart = getWeekStart(new Date(), 0).getTime();
+
+      const totalSec = state.logs.reduce((s, l) => s + l.durationSeconds, 0);
+      const todaySec = state.logs.filter(l => toDateStr(new Date(l.startTime)) === todayStr).reduce((s, l) => s + l.durationSeconds, 0);
+      const weekSec = state.logs.filter(l => l.startTime >= weekStart).reduce((s, l) => s + l.durationSeconds, 0);
+      const roots = getRootProjects();
+
+      let html = `
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <h2 class="text-2xl font-extrabold tracking-tight">專案與目標</h2>
+            <p class="text-sm text-slate-500 dark:text-slate-400 mt-0.5">支援大專案 › 分支專案 › 再分支專案三層級計時與目標追蹤</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <button onclick="openProjectModal({ level: 1, parentId: null })" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold shadow-sm transition-all active:scale-[0.98]">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"></path></svg>
+              <span>新增大專案</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+          <div class="bg-white dark:bg-slate-900 rounded-2xl p-4 border border-slate-200/80 dark:border-slate-800 shadow-soft">
+            <div class="text-xs font-medium text-slate-500 dark:text-slate-400">今日已投入</div>
+            <div class="text-xl sm:text-2xl font-extrabold tabular-nums mt-1 text-indigo-600 dark:text-indigo-400">${formatDurationHuman(todaySec, true)}</div>
+            <div class="text-[11px] text-slate-400 mt-1">${formatHoursDecimal(todaySec, 2)} 小時</div>
+          </div>
+          <div class="bg-white dark:bg-slate-900 rounded-2xl p-4 border border-slate-200/80 dark:border-slate-800 shadow-soft">
+            <div class="text-xs font-medium text-slate-500 dark:text-slate-400">本週累計</div>
+            <div class="text-xl sm:text-2xl font-extrabold tabular-nums mt-1 text-emerald-600 dark:text-emerald-400">${formatDurationHuman(weekSec, true)}</div>
+            <div class="text-[11px] text-slate-400 mt-1">${formatHoursDecimal(weekSec, 1)} 小時</div>
+          </div>
+          <div class="bg-white dark:bg-slate-900 rounded-2xl p-4 border border-slate-200/80 dark:border-slate-800 shadow-soft">
+            <div class="text-xs font-medium text-slate-500 dark:text-slate-400">總累計投資</div>
+            <div class="text-xl sm:text-2xl font-extrabold tabular-nums mt-1">${formatHoursDecimal(totalSec, 1)} <span class="text-xs font-semibold text-slate-400">小時</span></div>
+            <div class="text-[11px] text-slate-400 mt-1">共 ${state.logs.length} 次專注紀錄</div>
+          </div>
+          <div class="bg-white dark:bg-slate-900 rounded-2xl p-4 border border-slate-200/80 dark:border-slate-800 shadow-soft">
+            <div class="text-xs font-medium text-slate-500 dark:text-slate-400">專案樹總數</div>
+            <div class="text-xl sm:text-2xl font-extrabold tabular-nums mt-1">${state.projects.length} <span class="text-xs font-semibold text-slate-400">個項目</span></div>
+            <div class="text-[11px] text-slate-400 mt-1">${roots.length} 個大專案目標</div>
+          </div>
+        </div>
+      `;
+
+      if (roots.length === 0) {
+        html += `
+          <div class="bg-white dark:bg-slate-900 rounded-3xl border border-dashed border-slate-300 dark:border-slate-700 p-10 text-center">
+            <div class="text-4xl mb-3">🎯</div>
+            <h3 class="text-lg font-bold">尚未建立任何專案目標</h3>
+            <p class="text-sm text-slate-500 dark:text-slate-400 mt-1 mb-5">建立你的第一個大專案，設定目標時數並開始累積你的專注時間吧！</p>
+            <button onclick="openProjectModal({ level: 1, parentId: null })" class="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold">建立第一個大專案</button>
+          </div>
+        `;
+      } else {
+        html += `<div class="space-y-4">`;
+        for (const root of roots) {
+          html += renderRootProjectCard(root);
+        }
+        html += `</div>`;
+      }
+
+      container.innerHTML = html;
+    }
+
+    function renderRootProjectCard(root) {
+      const totalSec = getSubtreeSeconds(root.id);
+      const totalHours = totalSec / 3600;
+      const target = Math.max(0.1, Number(root.targetHours) || 100);
+      const pct = Math.min(100, (totalHours / target) * 100);
+      const badge = getMilestoneBadge(totalHours);
+      const subProjects = getChildren(root.id);
+      const isTimerTarget = state.timer.status !== 'idle' && state.timer.projectId === root.id;
+
+      let subHtml = '';
+      if (!root.collapsed && subProjects.length > 0) {
+        subHtml = `<div class="mt-4 pt-3 border-t border-slate-100 dark:border-slate-800/80 pl-5 sm:pl-6 space-y-2.5 tree-line">`;
+        for (const sub of subProjects) {
+          subHtml += renderLevel2Row(sub, root.color);
+        }
+        subHtml += `</div>`;
+      }
+
+      return `
+        <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-soft overflow-hidden transition-all">
+          <div class="h-1.5 w-full" style="background:${root.color}"></div>
+          <div class="p-4 sm:p-5">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div class="flex items-start sm:items-center gap-3 min-w-0">
+                <button onclick="toggleProjectCollapse('${root.id}')" class="mt-0.5 sm:mt-0 w-7 h-7 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-center text-slate-400 transition-transform flex-shrink-0 ${subProjects.length === 0 ? 'opacity-30 cursor-default' : ''}" title="展開/收合分支">
+                  <svg class="w-4 h-4 transition-transform ${root.collapsed ? '-rotate-90' : ''}" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"></path></svg>
+                </button>
+                <div class="w-11 h-11 rounded-2xl flex items-center justify-center text-xl flex-shrink-0" style="background:${root.color}18">
+                  ${esc(root.icon || '🎯')}
+                </div>
+                <div class="min-w-0 flex-1">
+                  <div class="flex items-center flex-wrap gap-2">
+                    <h3 class="font-bold text-base sm:text-lg truncate">${esc(root.name)}</h3>
+                    <span class="px-2 py-0.5 rounded-md text-[10px] font-bold ${badge.cls}">${badge.label}</span>
+                    ${subProjects.length > 0 ? `<span class="text-[11px] text-slate-400">${subProjects.length} 個分支</span>` : ''}
+                  </div>
+                  <div class="flex items-center flex-wrap gap-x-3 gap-y-0.5 text-xs text-slate-500 dark:text-slate-400 mt-0.5 tabular-nums">
+                    <span>已累積 <strong class="text-slate-800 dark:text-slate-200">${formatHoursDecimal(totalSec, 1)}</strong> / ${target} 小時</span>
+                    <span>達成率 <strong style="color:${root.color}">${pct.toFixed(1)}%</strong></span>
+                    <span class="hidden sm:inline">剩餘 ${Math.max(0, target - totalHours).toFixed(1)} 小時</span>
+                  </div>
+                </div>
+              </div>
+
+              <div class="flex items-center gap-1.5 self-end sm:self-center flex-shrink-0">
+                <button onclick="startTimerForProject('${root.id}')" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold text-white shadow-xs transition-all active:scale-95 ${isTimerTarget ? 'bg-emerald-500 animate-pulse' : ''}" style="${isTimerTarget ? '' : `background:${root.color}`}">
+                  <svg class="w-3.5 h-3.5" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"></path></svg>
+                  <span>${isTimerTarget ? '計時中' : '計時'}</span>
+                </button>
+                <button onclick="openProjectModal({ level: 2, parentId: '${root.id}' })" class="px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-xs font-semibold transition-colors" title="新增分支專案">
+                  ＋分支
+                </button>
+                <button onclick="openProjectModal({ editId: '${root.id}' })" class="p-1.5 rounded-xl text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors" title="編輯目標與專案">
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"></path></svg>
+                </button>
+                <button onclick="confirmDeleteProject('${root.id}')" class="p-1.5 rounded-xl text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-500/10 transition-colors" title="刪除專案">
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>
+                </button>
+              </div>
+            </div>
+
+            <div class="mt-3.5">
+              <div class="h-2.5 w-full rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
+                <div class="h-full rounded-full transition-all duration-500" style="width:${pct}%; background:${root.color}"></div>
+              </div>
+            </div>
+
+            ${subHtml}
+          </div>
+        </div>
+      `;
+    }
+
+    function renderLevel2Row(sub, color) {
+      const totalSec = getSubtreeSeconds(sub.id);
+      const totalHours = totalSec / 3600;
+      const target = Math.max(0.1, Number(sub.targetHours) || 50);
+      const pct = Math.min(100, (totalHours / target) * 100);
+      const grandchildren = getChildren(sub.id);
+      const isTimerTarget = state.timer.status !== 'idle' && state.timer.projectId === sub.id;
+
+      let l3Html = '';
+      if (!sub.collapsed && grandchildren.length > 0) {
+        l3Html = `<div class="mt-2.5 pl-5 sm:pl-6 space-y-2 tree-line">`;
+        for (const gc of grandchildren) {
+          l3Html += renderLevel3Row(gc, color);
+        }
+        l3Html += `</div>`;
+      }
+
+      return `
+        <div class="tree-branch">
+          <div class="rounded-xl bg-slate-50/90 dark:bg-slate-800/50 border border-slate-200/60 dark:border-slate-700/60 p-3">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+              <div class="flex items-center gap-2.5 min-w-0">
+                <button onclick="toggleProjectCollapse('${sub.id}')" class="w-6 h-6 rounded-md hover:bg-slate-200/70 dark:hover:bg-slate-700 flex items-center justify-center text-slate-400 flex-shrink-0 ${grandchildren.length === 0 ? 'opacity-25 cursor-default' : ''}">
+                  <svg class="w-3.5 h-3.5 transition-transform ${sub.collapsed ? '-rotate-90' : ''}" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"></path></svg>
+                </button>
+                <span class="text-base flex-shrink-0">${esc(sub.icon || '📂')}</span>
+                <div class="min-w-0 flex-1">
+                  <div class="flex items-center gap-1.5 flex-wrap">
+                    <span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-slate-200/80 dark:bg-slate-700 text-slate-600 dark:text-slate-300">分支</span>
+                    <span class="font-semibold text-sm truncate">${esc(sub.name)}</span>
+                  </div>
+                  <div class="flex items-center gap-2.5 text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 tabular-nums">
+                    <span>${formatHoursDecimal(totalSec, 1)} / ${target} 時 (${pct.toFixed(0)}%)</span>
+                    <div class="hidden sm:block w-24 h-1.5 rounded-full bg-slate-200 dark:bg-slate-700 overflow-hidden">
+                      <div class="h-full rounded-full" style="width:${pct}%; background:${color}"></div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="flex items-center gap-1.5 self-end sm:self-center flex-shrink-0">
+                <button onclick="startTimerForProject('${sub.id}')" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold transition-all ${isTimerTarget ? 'bg-emerald-500 text-white animate-pulse' : 'bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 hover:border-indigo-400 text-slate-700 dark:text-slate-200'}">
+                  <svg class="w-3 h-3" style="${isTimerTarget ? '' : `color:${color}`}" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"></path></svg>
+                  <span>${isTimerTarget ? '計時中' : '計時'}</span>
+                </button>
+                <button onclick="openProjectModal({ level: 3, parentId: '${sub.id}' })" class="px-2 py-1 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-[11px] font-semibold transition-colors" title="新增再分支專案">
+                  ＋再分支
+                </button>
+                <button onclick="openProjectModal({ editId: '${sub.id}' })" class="p-1 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-slate-200" title="編輯">
+                  <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"></path></svg>
+                </button>
+                <button onclick="confirmDeleteProject('${sub.id}')" class="p-1 rounded-lg text-slate-400 hover:text-rose-500" title="刪除">
+                  <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>
+                </button>
+              </div>
+            </div>
+            <div class="sm:hidden mt-2 h-1.5 w-full rounded-full bg-slate-200 dark:bg-slate-700 overflow-hidden">
+              <div class="h-full rounded-full" style="width:${pct}%; background:${color}"></div>
+            </div>
+          </div>
+          ${l3Html}
+        </div>
+      `;
+    }
+
+    function renderLevel3Row(gc, color) {
+      const sec = getDirectSeconds(gc.id);
+      const hours = sec / 3600;
+      const target = Math.max(0.1, Number(gc.targetHours) || 20);
+      const pct = Math.min(100, (hours / target) * 100);
+      const isTimerTarget = state.timer.status !== 'idle' && state.timer.projectId === gc.id;
+
+      return `
+        <div class="tree-branch">
+          <div class="rounded-xl bg-white dark:bg-slate-900/90 border border-slate-200/70 dark:border-slate-800 px-3 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div class="flex items-center gap-2 min-w-0">
+              <span class="text-sm flex-shrink-0">${esc(gc.icon || '🔖')}</span>
+              <div class="min-w-0 flex-1">
+                <div class="flex items-center gap-1.5">
+                  <span class="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-indigo-50 dark:bg-indigo-500/15 text-indigo-600 dark:text-indigo-400">再分支</span>
+                  <span class="text-sm font-medium truncate">${esc(gc.name)}</span>
+                </div>
+                <div class="flex items-center gap-2 text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 tabular-nums">
+                  <span>${formatHoursDecimal(sec, 1)} / ${target} 時 (${pct.toFixed(0)}%)</span>
+                  <div class="w-20 h-1 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
+                    <div class="h-full rounded-full" style="width:${pct}%; background:${color}"></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div class="flex items-center gap-1.5 self-end sm:self-center flex-shrink-0">
+              <button onclick="startTimerForProject('${gc.id}')" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold transition-all ${isTimerTarget ? 'bg-emerald-500 text-white animate-pulse' : 'bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200'}">
+                <svg class="w-3 h-3" style="${isTimerTarget ? '' : `color:${color}`}" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"></path></svg>
+                <span>${isTimerTarget ? '計時中' : '計時'}</span>
+              </button>
+              <button onclick="openProjectModal({ editId: '${gc.id}' })" class="p-1 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-slate-200" title="編輯">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"></path></svg>
+              </button>
+              <button onclick="confirmDeleteProject('${gc.id}')" class="p-1 rounded-lg text-slate-400 hover:text-rose-500" title="刪除">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>
+              </button>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function toggleProjectCollapse(id) {
+      const p = getProjectById(id);
+      if (!p || getChildren(id).length === 0) return;
+      p.collapsed = !p.collapsed;
+      saveProjects(false);
+      renderProjectsView();
+    }
+
+    /* ==========================================================================
+       視圖 2：專注計時器
+       ========================================================================== */
+
+    function renderTimerView() {
+      const container = document.getElementById('view-timer');
+      const roots = getRootProjects();
+
+      if (roots.length === 0) {
+        container.innerHTML = `
+          <div class="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 p-10 text-center">
+            <div class="text-4xl mb-3">⏱️</div>
+            <h3 class="text-lg font-bold">還沒有可計時的專案</h3>
+            <p class="text-sm text-slate-500 mt-1 mb-5">請先建立一個大專案目標，再開始專注計時。</p>
+            <button onclick="openProjectModal({ level: 1, parentId: null })" class="px-5 py-2.5 rounded-xl bg-indigo-600 text-white text-sm font-semibold">新增大專案</button>
+          </div>
+        `;
+        return;
+      }
+
+      if (!state.timer.projectId || !getProjectById(state.timer.projectId)) {
+        state.timer.projectId = roots[0].id;
+      }
+
+      const path = getProjectPath(state.timer.projectId);
+      const selectedL1 = path[0];
+      const selectedL2 = path[1] || null;
+      const selectedL3 = path[2] || null;
+
+      const l2List = selectedL1 ? getChildren(selectedL1.id) : [];
+      const l3List = selectedL2 ? getChildren(selectedL2.id) : [];
+
+      const activeProject = getProjectById(state.timer.projectId);
+      const color = selectedL1?.color || '#6366f1';
+      const isIdle = state.timer.status === 'idle';
+      const isRunning = state.timer.status === 'running';
+      const isPaused = state.timer.status === 'paused';
+
+      const investedSec = getSubtreeSeconds(activeProject.id);
+      const targetHours = Math.max(0.1, Number(activeProject.targetHours) || 100);
+      const pct = Math.min(100, ((investedSec / 3600) / targetHours) * 100);
+
+      const statusBadge = isRunning
+        ? `<span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-emerald-500/15 text-emerald-600 dark:text-emerald-400"><span class="w-2 h-2 rounded-full bg-emerald-500 animate-ping"></span>專注計時中</span>`
+        : isPaused
+          ? `<span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-amber-500/15 text-amber-600 dark:text-amber-400"><span class="w-2 h-2 rounded-full bg-amber-500"></span>計時已暫停</span>`
+          : `<span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400">準備開始專注</span>`;
+
+      container.innerHTML = `
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <h2 class="text-2xl font-extrabold tracking-tight">專注計時器</h2>
+            <p class="text-sm text-slate-500 dark:text-slate-400 mt-0.5">選擇大專案、分支或再分支專案，投入你的專注時刻</p>
+          </div>
+          <button onclick="openManualLogModal('${activeProject.id}')" class="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-xs font-semibold transition-colors">
+            <span>✎ 手動補記時間</span>
+          </button>
+        </div>
+
+        <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 p-4 sm:p-5 shadow-soft">
+          <div class="flex items-center justify-between mb-3">
+            <span class="text-xs font-bold uppercase tracking-wider text-slate-400">選擇計時目標層級</span>
+            ${!isIdle ? '<span class="text-[11px] text-amber-600 dark:text-amber-400 font-medium">計時進行中已鎖定目標</span>' : ''}
+          </div>
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+            <div>
+              <label class="block text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-1">1. 大專案</label>
+              <select ${!isIdle ? 'disabled' : ''} onchange="onTimerSelectL1(this.value)" class="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2.5 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-indigo-500 disabled:opacity-60">
+                ${roots.map(r => `<option value="${r.id}" ${selectedL1?.id === r.id ? 'selected' : ''}>${esc(r.icon)} ${esc(r.name)}</option>`).join('')}
+              </select>
+            </div>
+
+            <div>
+              <label class="block text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-1">2. 分支專案（選填）</label>
+              <select ${!isIdle || l2List.length === 0 ? 'disabled' : ''} onchange="onTimerSelectL2(this.value)" class="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2.5 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-indigo-500 disabled:opacity-60">
+                <option value="">${l2List.length === 0 ? '（無分支，直接計時大專案）' : '— 直接計時大專案 —'}</option>
+                ${l2List.map(s => `<option value="${s.id}" ${selectedL2?.id === s.id ? 'selected' : ''}>${esc(s.icon)} ${esc(s.name)}</option>`).join('')}
+              </select>
+            </div>
+
+            <div>
+              <label class="block text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-1">3. 再分支專案（選填）</label>
+              <select ${!isIdle || !selectedL2 || l3List.length === 0 ? 'disabled' : ''} onchange="onTimerSelectL3(this.value)" class="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2.5 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-indigo-500 disabled:opacity-60">
+                <option value="">${!selectedL2 ? '（請先選擇分支專案）' : (l3List.length === 0 ? '（無再分支，計時分支專案）' : '— 直接計時此分支 —')}</option>
+                ${l3List.map(g => `<option value="${g.id}" ${selectedL3?.id === g.id ? 'selected' : ''}>${esc(g.icon)} ${esc(g.name)}</option>`).join('')}
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <div class="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200/80 dark:border-slate-800 p-6 sm:p-10 shadow-soft flex flex-col items-center text-center relative overflow-hidden">
+          <div class="pointer-events-none absolute -top-24 w-72 h-72 rounded-full blur-3xl opacity-15" style="background:${color}"></div>
+
+          ${statusBadge}
+
+          <div class="mt-4 flex items-center justify-center flex-wrap gap-1.5 text-sm font-semibold">
+            ${path.map((node, i) => `
+              ${i > 0 ? '<span class="text-slate-300 dark:text-slate-600">›</span>' : ''}
+              <span class="px-2.5 py-0.5 rounded-lg ${i === path.length - 1 ? 'text-white shadow-xs' : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300'}" style="${i === path.length - 1 ? `background:${color}` : ''}">
+                ${esc(node.icon)} ${esc(node.name)}
+              </span>
+            `).join('')}
+          </div>
+
+          <div class="relative w-64 h-64 sm:w-72 sm:h-72 my-7 flex items-center justify-center">
+            ${isRunning ? `<div class="absolute inset-3 rounded-full border-2 animate-pulse-ring" style="border-color:${color}"></div>` : ''}
+            <svg class="w-full h-full -rotate-90" viewBox="0 0 260 260">
+              <circle cx="130" cy="130" r="114" fill="none" stroke="currentColor" stroke-width="10" class="text-slate-100 dark:text-slate-800"></circle>
+              <circle id="timer-progress-ring" cx="130" cy="130" r="114" fill="none" stroke="${color}" stroke-width="10" stroke-linecap="round" stroke-dasharray="716.28" stroke-dashoffset="716.28" class="transition-all duration-300"></circle>
+            </svg>
+            <div class="absolute inset-0 flex flex-col items-center justify-center">
+              <div id="timer-main-clock" class="text-4xl sm:text-5xl font-mono font-bold tabular-nums tracking-tight">${formatClock(getCurrentTimerSeconds())}</div>
+              <div class="text-xs text-slate-400 mt-2 font-medium">每 60 分鐘完成一圈進度</div>
+            </div>
+          </div>
+
+          <div class="flex items-center justify-center flex-wrap gap-3 w-full max-w-md">
+            ${isIdle ? `
+              <button onclick="startOrResumeTimer()" class="w-full sm:w-auto min-w-[200px] inline-flex items-center justify-center gap-2.5 px-8 py-3.5 rounded-2xl text-white text-base font-bold shadow-lg transition-all active:scale-95 hover:brightness-110" style="background:${color}">
+                <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"></path></svg>
+                <span>開始專注計時</span>
+              </button>
+            ` : `
+              <button onclick="toggleTimerPause()" class="flex-1 min-w-[120px] inline-flex items-center justify-center gap-2 px-5 py-3.5 rounded-2xl text-sm sm:text-base font-bold transition-all active:scale-95 ${isRunning ? 'bg-amber-500 hover:bg-amber-600 text-white' : 'bg-indigo-600 hover:bg-indigo-700 text-white'} shadow-md">
+                ${isRunning
+                  ? '<svg class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24"><path d="M6 5h4v14H6zm8 0h4v14h-4z"></path></svg><span>暫停</span>'
+                  : '<svg class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"></path></svg><span>繼續計時</span>'}
+              </button>
+              <button onclick="openFinishTimerModal()" class="flex-1 min-w-[130px] inline-flex items-center justify-center gap-2 px-5 py-3.5 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm sm:text-base font-bold shadow-md transition-all active:scale-95">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"></path></svg>
+                <span>結束並儲存</span>
+              </button>
+              <button onclick="discardTimer()" class="w-full sm:w-auto px-4 py-3 rounded-2xl border border-slate-200 dark:border-slate-700 text-slate-500 hover:text-rose-600 hover:border-rose-300 dark:hover:border-rose-800 text-sm font-semibold transition-colors">
+                放棄
+              </button>
+            `}
+          </div>
+
+          <div class="w-full max-w-md mt-8 pt-6 border-t border-slate-100 dark:border-slate-800">
+            <div class="flex items-center justify-between text-xs mb-1.5">
+              <span class="text-slate-500 dark:text-slate-400">當前目標進度（${getLevelLabel(activeProject.level)}）</span>
+              <span class="font-bold tabular-nums">${formatHoursDecimal(investedSec, 1)} / ${targetHours} 小時 (${pct.toFixed(1)}%)</span>
+            </div>
+            <div class="h-2 w-full rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
+              <div class="h-full rounded-full transition-all" style="width:${pct}%; background:${color}"></div>
+            </div>
+          </div>
+        </div>
+      `;
+
+      updateTimerTickUI();
+    }
+
+    function onTimerSelectL1(id) {
+      state.timer.projectId = id;
+      saveTimer();
+      renderTimerView();
+    }
+
+    function onTimerSelectL2(id) {
+      const path = getProjectPath(state.timer.projectId);
+      state.timer.projectId = id || path[0]?.id;
+      saveTimer();
+      renderTimerView();
+    }
+
+    function onTimerSelectL3(id) {
+      const path = getProjectPath(state.timer.projectId);
+      state.timer.projectId = id || path[1]?.id || path[0]?.id;
+      saveTimer();
+      renderTimerView();
+    }
+
+    /* ==========================================================================
+       視圖 3：統計與回顧（每日 / 每週 / 每月熱力圖 / 按專案三層級拆解）
+       ========================================================================== */
+
+    function renderStatsView() {
+      const container = document.getElementById('view-stats');
+      const sub = state.stats.subTab;
+
+      const tabs = [
+        { id: 'daily', label: '每日統計' },
+        { id: 'weekly', label: '每週統計' },
+        { id: 'monthly', label: '每月統計' },
+        { id: 'project', label: '按專案回顧' }
+      ];
+
+      let contentHtml = '';
+      if (sub === 'daily') contentHtml = renderDailyStats();
+      else if (sub === 'weekly') contentHtml = renderWeeklyStats();
+      else if (sub === 'monthly') contentHtml = renderMonthlyStats();
+      else contentHtml = renderProjectStats();
+
+      container.innerHTML = `
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <h2 class="text-2xl font-extrabold tracking-tight">統計與回顧</h2>
+            <p class="text-sm text-slate-500 dark:text-slate-400 mt-0.5">洞察每日節奏、週月趨勢與各專案層級的時間投資比例</p>
+          </div>
+          <div class="inline-flex p-1 rounded-2xl bg-slate-200/70 dark:bg-slate-800/90 self-start sm:self-auto w-full sm:w-auto overflow-x-auto">
+            ${tabs.map(t => `
+              <button onclick="switchStatsSubTab('${t.id}')" class="flex-1 sm:flex-none px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold whitespace-nowrap transition-all ${sub === t.id ? 'bg-white dark:bg-slate-900 text-indigo-600 dark:text-indigo-400 shadow-xs' : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'}">
+                ${t.label}
+              </button>
+            `).join('')}
+          </div>
+        </div>
+        ${contentHtml}
+      `;
+    }
+
+    function switchStatsSubTab(subTab) {
+      state.stats.subTab = subTab;
+      renderStatsView();
+    }
+
+    /* --- 3.1 每日統計 --- */
+    function renderDailyStats() {
+      const dateStr = state.stats.dailyDate;
+      const dayLogs = state.logs.filter(l => toDateStr(new Date(l.startTime)) === dateStr);
+      const totalSec = dayLogs.reduce((s, l) => s + l.durationSeconds, 0);
+      const longestSec = dayLogs.reduce((m, l) => Math.max(m, l.durationSeconds), 0);
+      const uniqueProjects = new Set(dayLogs.map(l => l.projectId)).size;
+
+      const hourlyMin = new Array(24).fill(0);
+      for (const l of dayLogs) {
+        const hr = new Date(l.startTime).getHours();
+        hourlyMin[hr] += l.durationSeconds / 60;
+      }
+      const maxMin = Math.max(30, ...hourlyMin);
+
+      const projectMap = new Map();
+      for (const l of dayLogs) {
+        projectMap.set(l.projectId, (projectMap.get(l.projectId) || 0) + l.durationSeconds);
+      }
+      const breakdown = [...projectMap.entries()].sort((a, b) => b[1] - a[1]);
+
+      const weekdayNames = ['週日', '週一', '週二', '週三', '週四', '週五', '週六'];
+      const dObj = parseDateStr(dateStr);
+      const isToday = dateStr === getTodayStr();
+
+      return `
+        <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 px-4 py-3 flex items-center justify-between gap-2 shadow-soft">
+          <button onclick="shiftDailyDate(-1)" class="p-2 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300" title="前一天">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"></path></svg>
+          </button>
+          <div class="flex items-center gap-2 flex-wrap justify-center">
+            <input type="date" value="${dateStr}" onchange="setDailyDate(this.value)" class="bg-transparent font-bold text-sm sm:text-base focus:outline-none cursor-pointer" />
+            <span class="text-xs font-semibold px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-500">${weekdayNames[dObj.getDay()]}</span>
+            ${!isToday ? `<button onclick="setDailyDate('${getTodayStr()}')" class="text-xs font-semibold text-indigo-600 dark:text-indigo-400 hover:underline">回到今天</button>` : '<span class="text-xs font-bold text-emerald-600 dark:text-emerald-400">今天</span>'}
+          </div>
+          <button onclick="shiftDailyDate(1)" class="p-2 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300" title="後一天">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"></path></svg>
+          </button>
+        </div>
+
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+          <div class="bg-white dark:bg-slate-900 rounded-2xl p-4 border border-slate-200/80 dark:border-slate-800 shadow-soft">
+            <div class="text-xs text-slate-500">當日總計時長</div>
+            <div class="text-xl font-extrabold tabular-nums mt-1 text-indigo-600 dark:text-indigo-400">${formatDurationHuman(totalSec, true)}</div>
+          </div>
+          <div class="bg-white dark:bg-slate-900 rounded-2xl p-4 border border-slate-200/80 dark:border-slate-800 shadow-soft">
+            <div class="text-xs text-slate-500">專注次數</div>
+            <div class="text-xl font-extrabold tabular-nums mt-1">${dayLogs.length} <span class="text-xs font-normal text-slate-400">次</span></div>
+          </div>
+          <div class="bg-white dark:bg-slate-900 rounded-2xl p-4 border border-slate-200/80 dark:border-slate-800 shadow-soft">
+            <div class="text-xs text-slate-500">最長單次專注</div>
+            <div class="text-xl font-extrabold tabular-nums mt-1">${formatDurationHuman(longestSec, true)}</div>
+          </div>
+          <div class="bg-white dark:bg-slate-900 rounded-2xl p-4 border border-slate-200/80 dark:border-slate-800 shadow-soft">
+            <div class="text-xs text-slate-500">投入專案項目</div>
+            <div class="text-xl font-extrabold tabular-nums mt-1">${uniqueProjects} <span class="text-xs font-normal text-slate-400">項</span></div>
+          </div>
+        </div>
+
+        <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 p-5 shadow-soft">
+          <div class="flex items-center justify-between mb-4">
+            <h3 class="font-bold text-sm">24 小時專注時段分布</h3>
+            <span class="text-xs text-slate-400">單位：分鐘</span>
+          </div>
+          <div class="w-full overflow-x-auto pb-1">
+            <div class="min-w-[460px] h-40 flex items-end gap-1.5 pt-6">
+              ${hourlyMin.map((min, hr) => {
+                const hPct = Math.round((min / maxMin) * 100);
+                return `
+                  <div class="flex-1 flex flex-col items-center group relative h-full justify-end">
+                    ${min > 0 ? `<div class="opacity-0 group-hover:opacity-100 transition-opacity absolute -top-6 bg-slate-900 text-white text-[10px] px-1.5 py-0.5 rounded whitespace-nowrap pointer-events-none z-10">${hr}:00 · ${Math.round(min)}分</div>` : ''}
+                    <div class="w-full rounded-t-md transition-all ${min > 0 ? 'bg-indigo-500 hover:bg-indigo-400' : 'bg-slate-100 dark:bg-slate-800'}" style="height:${Math.max(min > 0 ? 8 : 3, hPct)}%"></div>
+                    <span class="text-[10px] text-slate-400 mt-1.5 tabular-nums">${hr % 3 === 0 ? pad2(hr) : ''}</span>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 p-5 shadow-soft">
+            <h3 class="font-bold text-sm mb-4">當日專案投入分佈</h3>
+            ${breakdown.length === 0 ? '<p class="text-sm text-slate-400 py-8 text-center">這一天還沒有專注紀錄</p>' : `
+              <div class="space-y-3.5">
+                ${breakdown.map(([pid, sec]) => {
+                  const pct = totalSec > 0 ? (sec / totalSec) * 100 : 0;
+                  const col = getProjectColor(pid);
+                  return `
+                    <div>
+                      <div class="flex items-center justify-between text-xs mb-1 gap-2">
+                        <span class="font-semibold truncate">${esc(formatProjectPathText(pid))}</span>
+                        <span class="tabular-nums font-bold flex-shrink-0">${formatDurationHuman(sec, true)} (${pct.toFixed(0)}%)</span>
+                      </div>
+                      <div class="h-2 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
+                        <div class="h-full rounded-full" style="width:${pct}%; background:${col}"></div>
+                      </div>
+                    </div>
+                  `;
+                }).join('')}
+              </div>
+            `}
+          </div>
+
+          <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 p-5 shadow-soft">
+            <h3 class="font-bold text-sm mb-4">當日專注時間軸</h3>
+            ${dayLogs.length === 0 ? '<p class="text-sm text-slate-400 py-8 text-center">尚無時間紀錄，可點擊「補記」新增</p>' : `
+              <div class="space-y-3 max-h-72 overflow-y-auto pr-1">
+                ${dayLogs.map(l => {
+                  const s = new Date(l.startTime);
+                  const e = new Date(l.endTime);
+                  const col = getProjectColor(l.projectId);
+                  return `
+                    <div class="flex items-start gap-3 p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/50">
+                      <div class="w-1.5 self-stretch rounded-full flex-shrink-0" style="background:${col}"></div>
+                      <div class="min-w-0 flex-1">
+                        <div class="flex items-center justify-between gap-2">
+                          <span class="text-xs font-bold truncate">${esc(formatProjectPathText(l.projectId))}</span>
+                          <span class="text-xs font-mono font-bold text-indigo-600 dark:text-indigo-400 flex-shrink-0">${formatDurationHuman(l.durationSeconds, true)}</span>
+                        </div>
+                        <div class="text-[11px] text-slate-400 tabular-nums mt-0.5">${pad2(s.getHours())}:${pad2(s.getMinutes())} - ${pad2(e.getHours())}:${pad2(e.getMinutes())}</div>
+                        ${l.note ? `<p class="text-xs text-slate-600 dark:text-slate-300 mt-1">${esc(l.note)}</p>` : ''}
+                      </div>
+                    </div>
+                  `;
+                }).join('')}
+              </div>
+            `}
+          </div>
+        </div>
+      `;
+    }
+
+    function shiftDailyDate(delta) {
+      const d = parseDateStr(state.stats.dailyDate);
+      d.setDate(d.getDate() + delta);
+      state.stats.dailyDate = toDateStr(d);
+      renderStatsView();
+    }
+
+    function setDailyDate(val) {
+      if (!val) return;
+      state.stats.dailyDate = val;
+      renderStatsView();
+    }
+
+    /* --- 3.2 每週統計 --- */
+    function renderWeeklyStats() {
+      const weekStart = getWeekStart(new Date(), state.stats.weekOffset);
+      const weekEnd = new Date(weekStart.getTime() + 7 * 86400000 - 1);
+      const prevStart = new Date(weekStart.getTime() - 7 * 86400000);
+
+      const weekLogs = state.logs.filter(l => l.startTime >= weekStart.getTime() && l.startTime <= weekEnd.getTime());
+      const prevLogs = state.logs.filter(l => l.startTime >= prevStart.getTime() && l.startTime < weekStart.getTime());
+
+      const totalSec = weekLogs.reduce((s, l) => s + l.durationSeconds, 0);
+      const prevTotalSec = prevLogs.reduce((s, l) => s + l.durationSeconds, 0);
+      const diffPct = prevTotalSec > 0 ? ((totalSec - prevTotalSec) / prevTotalSec) * 100 : (totalSec > 0 ? 100 : 0);
+
+      const labels = ['週一', '週二', '週三', '週四', '週五', '週六', '週日'];
+      const days = [];
+      for (let i = 0; i < 7; i++) {
+        const d = new Date(weekStart.getTime() + i * 86400000);
+        const ds = toDateStr(d);
+        const dLogs = weekLogs.filter(l => toDateStr(new Date(l.startTime)) === ds);
+        const sec = dLogs.reduce((s, l) => s + l.durationSeconds, 0);
+        const byRoot = new Map();
+        for (const l of dLogs) {
+          const rid = getRootId(l.projectId);
+          byRoot.set(rid, (byRoot.get(rid) || 0) + l.durationSeconds);
+        }
+        days.push({ label: labels[i], dateStr: ds, shortDate: `${d.getMonth() + 1}/${d.getDate()}`, sec, byRoot });
+      }
+
+      const maxDaySec = Math.max(3600, ...days.map(d => d.sec));
+      const bestDay = days.reduce((best, cur) => cur.sec > best.sec ? cur : best, days[0]);
+
+      const rootTotals = new Map();
+      for (const l of weekLogs) {
+        const rid = getRootId(l.projectId);
+        rootTotals.set(rid, (rootTotals.get(rid) || 0) + l.durationSeconds);
+      }
+      const rootRanked = [...rootTotals.entries()].sort((a, b) => b[1] - a[1]);
+
+      const rangeText = `${weekStart.getFullYear()}/${pad2(weekStart.getMonth() + 1)}/${pad2(weekStart.getDate())} - ${pad2(weekEnd.getMonth() + 1)}/${pad2(weekEnd.getDate())}`;
+
+      return `
+        <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 px-4 py-3 flex items-center justify-between gap-2 shadow-soft">
+          <button onclick="shiftWeek(-1)" class="p-2 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"></path></svg>
+          </button>
+          <div class="flex items-center gap-2.5 flex-wrap justify-center">
+            <span class="font-bold text-sm sm:text-base tabular-nums">${rangeText}</span>
+            ${state.stats.weekOffset === 0
+              ? '<span class="text-xs font-bold px-2 py-0.5 rounded-md bg-indigo-50 dark:bg-indigo-500/15 text-indigo-600 dark:text-indigo-400">本週</span>'
+              : `<button onclick="state.stats.weekOffset=0;renderStatsView()" class="text-xs font-semibold text-indigo-600 dark:text-indigo-400 hover:underline">回到本週</button>`}
+          </div>
+          <button onclick="shiftWeek(1)" class="p-2 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"></path></svg>
+          </button>
+        </div>
+
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+          <div class="bg-white dark:bg-slate-900 rounded-2xl p-4 border border-slate-200/80 dark:border-slate-800 shadow-soft">
+            <div class="text-xs text-slate-500">本週總投入</div>
+            <div class="text-xl font-extrabold tabular-nums mt-1 text-indigo-600 dark:text-indigo-400">${formatDurationHuman(totalSec, true)}</div>
+          </div>
+          <div class="bg-white dark:bg-slate-900 rounded-2xl p-4 border border-slate-200/80 dark:border-slate-800 shadow-soft">
+            <div class="text-xs text-slate-500">日均專注</div>
+            <div class="text-xl font-extrabold tabular-nums mt-1">${formatDurationHuman(totalSec / 7, true)}</div>
+          </div>
+          <div class="bg-white dark:bg-slate-900 rounded-2xl p-4 border border-slate-200/80 dark:border-slate-800 shadow-soft">
+            <div class="text-xs text-slate-500">較上週變化</div>
+            <div class="text-xl font-extrabold tabular-nums mt-1 ${diffPct >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-500'}">
+              ${diffPct >= 0 ? '▲' : '▼'} ${Math.abs(diffPct).toFixed(0)}%
+            </div>
+          </div>
+          <div class="bg-white dark:bg-slate-900 rounded-2xl p-4 border border-slate-200/80 dark:border-slate-800 shadow-soft">
+            <div class="text-xs text-slate-500">最專注的一天</div>
+            <div class="text-xl font-extrabold mt-1">${bestDay.sec > 0 ? `${bestDay.label} <span class="text-xs font-semibold text-slate-400">${formatHoursDecimal(bestDay.sec, 1)}h</span>` : '—'}</div>
+          </div>
+        </div>
+
+        <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 p-5 shadow-soft">
+          <div class="flex items-center justify-between mb-5">
+            <h3 class="font-bold text-sm">每日投入趨勢（點擊柱狀可檢視當日詳情）</h3>
+            <span class="text-xs text-slate-400">依大專案顏色堆疊</span>
+          </div>
+          <div class="grid grid-cols-7 gap-2 sm:gap-4 h-52 items-end pt-6">
+            ${days.map(d => {
+              const totalPct = (d.sec / maxDaySec) * 100;
+              const isToday = d.dateStr === getTodayStr();
+              const segments = [...d.byRoot.entries()].map(([rid, s]) => {
+                const segPct = d.sec > 0 ? (s / d.sec) * 100 : 0;
+                const col = getProjectById(rid)?.color || '#6366f1';
+                return `<div style="height:${segPct}%; background:${col}" class="w-full first:rounded-t-lg last:rounded-b-md"></div>`;
+              }).join('');
+
+              return `
+                <button onclick="jumpToDaily('${d.dateStr}')" class="flex flex-col items-center h-full justify-end group focus:outline-none">
+                  <span class="text-[10px] sm:text-xs font-bold tabular-nums mb-1.5 ${d.sec > 0 ? 'text-slate-700 dark:text-slate-200' : 'text-slate-300 dark:text-slate-600'}">
+                    ${d.sec > 0 ? `${formatHoursDecimal(d.sec, 1)}h` : '0'}
+                  </span>
+                  <div class="w-full max-w-[44px] flex-1 flex items-end">
+                    <div class="w-full rounded-lg overflow-hidden flex flex-col-reverse transition-transform group-hover:scale-x-105 ${d.sec === 0 ? 'bg-slate-100 dark:bg-slate-800' : ''}" style="height:${Math.max(d.sec > 0 ? 8 : 4, totalPct)}%">
+                      ${segments}
+                    </div>
+                  </div>
+                  <div class="mt-2 text-center">
+                    <div class="text-xs font-bold ${isToday ? 'text-indigo-600 dark:text-indigo-400' : 'text-slate-600 dark:text-slate-300'}">${d.label}</div>
+                    <div class="text-[10px] text-slate-400 tabular-nums">${d.shortDate}</div>
+                  </div>
+                </button>
+              `;
+            }).join('')}
+          </div>
+        </div>
+
+        <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 p-5 shadow-soft">
+          <h3 class="font-bold text-sm mb-4">本週大專案投入佔比</h3>
+          ${rootRanked.length === 0 ? '<p class="text-sm text-slate-400 py-6 text-center">本週尚無專注紀錄</p>' : `
+            <div class="space-y-3.5">
+              ${rootRanked.map(([rid, sec]) => {
+                const p = getProjectById(rid);
+                const pct = totalSec > 0 ? (sec / totalSec) * 100 : 0;
+                const col = p?.color || '#6366f1';
+                return `
+                  <div>
+                    <div class="flex items-center justify-between text-xs sm:text-sm mb-1">
+                      <span class="font-semibold flex items-center gap-1.5"><span>${esc(p?.icon || '🎯')}</span><span>${esc(p?.name || '已刪除專案')}</span></span>
+                      <span class="tabular-nums font-bold">${formatDurationHuman(sec, true)} <span class="text-slate-400 font-normal">(${pct.toFixed(1)}%)</span></span>
+                    </div>
+                    <div class="h-2.5 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
+                      <div class="h-full rounded-full" style="width:${pct}%; background:${col}"></div>
+                    </div>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          `}
+        </div>
+      `;
+    }
+
+    function shiftWeek(delta) {
+      state.stats.weekOffset += delta;
+      renderStatsView();
+    }
+
+    function jumpToDaily(dateStr) {
+      state.stats.dailyDate = dateStr;
+      state.stats.subTab = 'daily';
+      renderStatsView();
+    }
+
+    /* --- 3.3 每月統計 --- */
+    function renderMonthlyStats() {
+      const [year, month] = state.stats.monthDate.split('-').map(Number);
+      const daysInMonth = new Date(year, month, 0).getDate();
+      const firstWeekday = new Date(year, month - 1, 1).getDay();
+      const mondayOffset = firstWeekday === 0 ? 6 : firstWeekday - 1;
+
+      const monthLogs = state.logs.filter(l => {
+        const d = new Date(l.startTime);
+        return d.getFullYear() === year && (d.getMonth() + 1) === month;
+      });
+
+      const totalSec = monthLogs.reduce((s, l) => s + l.durationSeconds, 0);
+      const dailySec = new Array(daysInMonth + 1).fill(0);
+      for (const l of monthLogs) {
+        const day = new Date(l.startTime).getDate();
+        dailySec[day] += l.durationSeconds;
+      }
+
+      const activeDays = dailySec.filter(s => s > 0).length;
+      const maxDaySec = Math.max(3600, ...dailySec);
+
+      function getHeatClass(sec) {
+        if (sec <= 0) return 'bg-slate-100 dark:bg-slate-800/80 text-slate-400';
+        const hrs = sec / 3600;
+        if (hrs < 1) return 'bg-indigo-100 dark:bg-indigo-950/80 text-indigo-700 dark:text-indigo-300';
+        if (hrs < 2.5) return 'bg-indigo-300 dark:bg-indigo-800/90 text-indigo-950 dark:text-indigo-100';
+        if (hrs < 4.5) return 'bg-indigo-500 text-white';
+        return 'bg-indigo-700 dark:bg-indigo-500 text-white shadow-sm';
+      }
+
+      const cells = [];
+      for (let i = 0; i < mondayOffset; i++) {
+        cells.push(`<div></div>`);
+      }
+      const todayStr = getTodayStr();
+      for (let day = 1; day <= daysInMonth; day++) {
+        const ds = `${year}-${pad2(month)}-${pad2(day)}`;
+        const sec = dailySec[day];
+        const isToday = ds === todayStr;
+        cells.push(`
+          <button onclick="jumpToDaily('${ds}')" title="${ds} · ${formatDurationHuman(sec)}" class="aspect-square sm:aspect-auto sm:h-14 rounded-xl p-1.5 flex flex-col items-center justify-center transition-transform hover:scale-105 ${getHeatClass(sec)} ${isToday ? 'ring-2 ring-amber-400 ring-offset-1 dark:ring-offset-slate-900' : ''}">
+            <span class="text-xs font-bold tabular-nums leading-none">${day}</span>
+            <span class="text-[9px] sm:text-[10px] mt-1 tabular-nums opacity-85 leading-none">${sec > 0 ? `${formatHoursDecimal(sec, 1)}h` : ''}</span>
+          </button>
+        `);
+      }
+
+      return `
+        <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 px-4 py-3 flex items-center justify-between gap-2 shadow-soft">
+          <button onclick="shiftMonth(-1)" class="p-2 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"></path></svg>
+          </button>
+          <div class="flex items-center gap-2.5">
+            <span class="font-bold text-base tabular-nums">${year} 年 ${month} 月</span>
+            ${state.stats.monthDate === getMonthStr(new Date())
+              ? '<span class="text-xs font-bold px-2 py-0.5 rounded-md bg-indigo-50 dark:bg-indigo-500/15 text-indigo-600 dark:text-indigo-400">本月</span>'
+              : `<button onclick="state.stats.monthDate=getMonthStr(new Date());renderStatsView()" class="text-xs font-semibold text-indigo-600 dark:text-indigo-400 hover:underline">回到本月</button>`}
+          </div>
+          <button onclick="shiftMonth(1)" class="p-2 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"></path></svg>
+          </button>
+        </div>
+
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+          <div class="bg-white dark:bg-slate-900 rounded-2xl p-4 border border-slate-200/80 dark:border-slate-800 shadow-soft">
+            <div class="text-xs text-slate-500">本月總投入</div>
+            <div class="text-xl font-extrabold tabular-nums mt-1 text-indigo-600 dark:text-indigo-400">${formatHoursDecimal(totalSec, 1)} <span class="text-xs font-normal text-slate-400">小時</span></div>
+          </div>
+          <div class="bg-white dark:bg-slate-900 rounded-2xl p-4 border border-slate-200/80 dark:border-slate-800 shadow-soft">
+            <div class="text-xs text-slate-500">活躍專注天數</div>
+            <div class="text-xl font-extrabold tabular-nums mt-1">${activeDays} <span class="text-xs font-normal text-slate-400">/ ${daysInMonth} 天</span></div>
+          </div>
+          <div class="bg-white dark:bg-slate-900 rounded-2xl p-4 border border-slate-200/80 dark:border-slate-800 shadow-soft">
+            <div class="text-xs text-slate-500">活躍日均時長</div>
+            <div class="text-xl font-extrabold tabular-nums mt-1">${activeDays > 0 ? formatDurationHuman(totalSec / activeDays, true) : '0分'}</div>
+          </div>
+          <div class="bg-white dark:bg-slate-900 rounded-2xl p-4 border border-slate-200/80 dark:border-slate-800 shadow-soft">
+            <div class="text-xs text-slate-500">本月專注次數</div>
+            <div class="text-xl font-extrabold tabular-nums mt-1">${monthLogs.length} <span class="text-xs font-normal text-slate-400">次</span></div>
+          </div>
+        </div>
+
+        <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 p-5 shadow-soft">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
+            <h3 class="font-bold text-sm">月曆專注熱力圖（點擊日期查看當日統計）</h3>
+            <div class="flex items-center gap-1.5 text-[10px] text-slate-400">
+              <span>少</span>
+              <span class="w-3 h-3 rounded bg-slate-100 dark:bg-slate-800"></span>
+              <span class="w-3 h-3 rounded bg-indigo-100 dark:bg-indigo-950"></span>
+              <span class="w-3 h-3 rounded bg-indigo-300 dark:bg-indigo-800"></span>
+              <span class="w-3 h-3 rounded bg-indigo-500"></span>
+              <span class="w-3 h-3 rounded bg-indigo-700"></span>
+              <span>多</span>
+            </div>
+          </div>
+          <div class="grid grid-cols-7 gap-1.5 sm:gap-2 text-center text-[11px] font-semibold text-slate-400 mb-2">
+            <div>一</div><div>二</div><div>三</div><div>四</div><div>五</div><div>六</div><div>日</div>
+          </div>
+          <div class="grid grid-cols-7 gap-1.5 sm:gap-2">
+            ${cells.join('')}
+          </div>
+        </div>
+
+        <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 p-5 shadow-soft">
+          <h3 class="font-bold text-sm mb-4">每日時長曲線</h3>
+          <div class="w-full overflow-x-auto pb-1">
+            <div class="min-w-[500px] h-32 flex items-end gap-1 pt-4">
+              ${Array.from({ length: daysInMonth }, (_, idx) => {
+                const day = idx + 1;
+                const sec = dailySec[day];
+                const pct = (sec / maxDaySec) * 100;
+                return `
+                  <div class="flex-1 flex flex-col items-center h-full justify-end group relative">
+                    ${sec > 0 ? `<div class="opacity-0 group-hover:opacity-100 transition-opacity absolute -top-6 bg-slate-900 text-white text-[10px] px-1.5 py-0.5 rounded whitespace-nowrap pointer-events-none z-10">${month}/${day} · ${formatHoursDecimal(sec, 1)}h</div>` : ''}
+                    <div onclick="jumpToDaily('${year}-${pad2(month)}-${pad2(day)}')" class="w-full rounded-t cursor-pointer transition-colors ${sec > 0 ? 'bg-indigo-500 hover:bg-indigo-400' : 'bg-slate-100 dark:bg-slate-800'}" style="height:${Math.max(sec > 0 ? 8 : 3, pct)}%"></div>
+                    <span class="text-[9px] text-slate-400 mt-1 tabular-nums">${day % 5 === 1 || day === daysInMonth ? day : ''}</span>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function shiftMonth(delta) {
+      const [y, m] = state.stats.monthDate.split('-').map(Number);
+      const d = new Date(y, m - 1 + delta, 1);
+      state.stats.monthDate = getMonthStr(d);
+      renderStatsView();
+    }
+
+    /* --- 3.4 按專案統計回顧 --- */
+    function renderProjectStats() {
+      const range = state.stats.projectRange;
+      const now = new Date();
+      let filteredLogs = state.logs;
+
+      if (range === 'day') {
+        const ts = getTodayStr();
+        filteredLogs = state.logs.filter(l => toDateStr(new Date(l.startTime)) === ts);
+      } else if (range === 'week') {
+        const ws = getWeekStart(now, 0).getTime();
+        filteredLogs = state.logs.filter(l => l.startTime >= ws);
+      } else if (range === 'month') {
+        const ms = getMonthStr(now);
+        filteredLogs = state.logs.filter(l => getMonthStr(new Date(l.startTime)) === ms);
+      }
+
+      const totalSec = filteredLogs.reduce((s, l) => s + l.durationSeconds, 0);
+      const roots = getRootProjects();
+
+      const rootSlices = roots.map(r => ({
+        project: r,
+        sec: getSubtreeSeconds(r.id, filteredLogs)
+      })).sort((a, b) => b.sec - a.sec);
+
+      const radius = 70;
+      const circ = 2 * Math.PI * radius;
+      let accOffset = 0;
+      const donutSegments = totalSec > 0
+        ? rootSlices.filter(s => s.sec > 0).map(s => {
+            const ratio = s.sec / totalSec;
+            const dash = ratio * circ;
+            const seg = `<circle cx="90" cy="90" r="${radius}" fill="none" stroke="${s.project.color}" stroke-width="24" stroke-dasharray="${dash} ${circ - dash}" stroke-dashoffset="${-accOffset}" class="transition-all duration-500"></circle>`;
+            accOffset += dash;
+            return seg;
+          }).join('')
+        : `<circle cx="90" cy="90" r="${radius}" fill="none" stroke="currentColor" stroke-width="24" class="text-slate-100 dark:text-slate-800"></circle>`;
+
+      const ranges = [
+        { id: 'all', label: '全部累計' },
+        { id: 'month', label: '本月' },
+        { id: 'week', label: '本週' },
+        { id: 'day', label: '今日' }
+      ];
+
+      return `
+        <div class="flex items-center justify-between flex-wrap gap-3">
+          <div class="inline-flex gap-1.5">
+            ${ranges.map(r => `
+              <button onclick="state.stats.projectRange='${r.id}';renderStatsView()" class="px-3.5 py-1.5 rounded-xl text-xs font-semibold transition-all ${range === r.id ? 'bg-indigo-600 text-white shadow-xs' : 'bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-50'}">
+                ${r.label}
+              </button>
+            `).join('')}
+          </div>
+          <span class="text-xs text-slate-400">共 ${filteredLogs.length} 筆專注紀錄</span>
+        </div>
+
+        <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 p-5 sm:p-6 shadow-soft">
+          <h3 class="font-bold text-sm mb-4">大專案時間投資分佈</h3>
+          <div class="flex flex-col md:flex-row items-center gap-8">
+            <div class="relative w-48 h-48 flex-shrink-0">
+              <svg class="w-full h-full -rotate-90" viewBox="0 0 180 180">
+                ${donutSegments}
+              </svg>
+              <div class="absolute inset-0 flex flex-col items-center justify-center text-center">
+                <span class="text-[11px] text-slate-400">總投入</span>
+                <span class="text-xl font-extrabold tabular-nums">${formatHoursDecimal(totalSec, 1)}h</span>
+              </div>
+            </div>
+
+            <div class="flex-1 w-full space-y-3">
+              ${rootSlices.length === 0 ? '<p class="text-sm text-slate-400">尚無專案資料</p>' : rootSlices.map(({ project, sec }) => {
+                const pct = totalSec > 0 ? (sec / totalSec) * 100 : 0;
+                return `
+                  <div class="flex items-center justify-between gap-3">
+                    <div class="flex items-center gap-2.5 min-w-0">
+                      <span class="w-3 h-3 rounded-full flex-shrink-0" style="background:${project.color}"></span>
+                      <span class="text-sm font-semibold truncate">${esc(project.icon)} ${esc(project.name)}</span>
+                    </div>
+                    <div class="flex items-center gap-3 flex-shrink-0 tabular-nums text-xs sm:text-sm">
+                      <span class="font-bold">${formatDurationHuman(sec, true)}</span>
+                      <span class="w-12 text-right text-slate-400">${pct.toFixed(1)}%</span>
+                    </div>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          </div>
+        </div>
+
+        <div class="space-y-3">
+          <div class="flex items-center justify-between">
+            <h3 class="font-bold text-sm text-slate-700 dark:text-slate-200">三層級專案細項回顧（大專案 › 分支 › 再分支）</h3>
+            <span class="text-xs text-slate-400">點擊卡片展開子層級</span>
+          </div>
+
+          ${rootSlices.map(({ project: root, sec: rootSec }) => {
+            const expanded = state.stats.expandedReviewIds.has(root.id);
+            const rootPct = totalSec > 0 ? (rootSec / totalSec) * 100 : 0;
+            const allTimeSec = getSubtreeSeconds(root.id, state.logs);
+            const goalPct = Math.min(100, ((allTimeSec / 3600) / Math.max(0.1, root.targetHours)) * 100);
+            const directRootSec = getDirectSeconds(root.id, filteredLogs);
+            const l2List = getChildren(root.id);
+            const rootAvg = getProjectAverageStats(root.id);
+
+            return `
+              <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-soft overflow-hidden">
+                <button onclick="toggleReviewExpand('${root.id}')" class="w-full p-4 flex items-center justify-between gap-3 hover:bg-slate-50/70 dark:hover:bg-slate-800/40 transition-colors text-left">
+                  <div class="flex items-center gap-3 min-w-0">
+                    <div class="w-9 h-9 rounded-xl flex items-center justify-center text-lg flex-shrink-0" style="background:${root.color}18">${esc(root.icon)}</div>
+                    <div class="min-w-0">
+                      <div class="font-bold text-sm sm:text-base truncate">${esc(root.name)}</div>
+                      <div class="text-[11px] text-slate-400 tabular-nums mt-0.5">
+                        總目標達成 ${goalPct.toFixed(1)}%（${formatHoursDecimal(allTimeSec, 1)} / ${root.targetHours}h）
+                      </div>
+                    </div>
+                  </div>
+                  <div class="flex items-center gap-3 flex-shrink-0">
+                    <div class="text-right tabular-nums">
+                      <div class="text-sm font-extrabold" style="color:${root.color}">${formatDurationHuman(rootSec, true)}</div>
+                      <div class="text-[11px] text-slate-400">佔比 ${rootPct.toFixed(1)}%</div>
+                    </div>
+                    <svg class="w-4 h-4 text-slate-400 transition-transform ${expanded ? 'rotate-180' : ''}" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"></path></svg>
+                  </div>
+                </button>
+
+                <!-- 該專案自首次計時以來：平均每月 / 每週 / 每日時數 -->
+                <div class="px-4 pb-3.5">
+                  <div class="rounded-xl bg-slate-50/90 dark:bg-slate-800/50 border border-slate-200/60 dark:border-slate-700/60 p-3">
+                    <div class="flex items-center justify-between gap-2 text-[11px] mb-2">
+                      <span class="font-semibold text-slate-500 dark:text-slate-400">自首次計時以來平均投入</span>
+                      <span class="text-slate-400 tabular-nums">${rootAvg.hasData ? `自 ${rootAvg.firstDateStr} 起 · 共 ${rootAvg.daysSpan} 天` : '尚未開始計時'}</span>
+                    </div>
+                    <div class="grid grid-cols-3 gap-2 text-center">
+                      <div class="rounded-lg bg-white dark:bg-slate-900/90 border border-slate-200/60 dark:border-slate-800 py-2 px-1.5">
+                        <div class="text-[10px] text-slate-400">平均每月</div>
+                        <div class="text-xs sm:text-sm font-extrabold tabular-nums mt-0.5" style="color:${root.color}">${formatAvgHours(rootAvg.avgMonthlySec)}</div>
+                      </div>
+                      <div class="rounded-lg bg-white dark:bg-slate-900/90 border border-slate-200/60 dark:border-slate-800 py-2 px-1.5">
+                        <div class="text-[10px] text-slate-400">平均每週</div>
+                        <div class="text-xs sm:text-sm font-extrabold tabular-nums mt-0.5" style="color:${root.color}">${formatAvgHours(rootAvg.avgWeeklySec)}</div>
+                      </div>
+                      <div class="rounded-lg bg-white dark:bg-slate-900/90 border border-slate-200/60 dark:border-slate-800 py-2 px-1.5">
+                        <div class="text-[10px] text-slate-400">平均每日</div>
+                        <div class="text-xs sm:text-sm font-extrabold tabular-nums mt-0.5" style="color:${root.color}">${formatAvgHours(rootAvg.avgDailySec)}</div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                ${expanded ? `
+                  <div class="px-4 pb-4 pt-2 border-t border-slate-100 dark:border-slate-800 space-y-2.5 bg-slate-50/50 dark:bg-slate-950/30">
+                    ${directRootSec > 0 ? `
+                      <div class="flex items-center justify-between text-xs px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200/60 dark:border-slate-800">
+                        <span class="text-slate-500">直接計時於大專案</span>
+                        <span class="font-bold tabular-nums">${formatDurationHuman(directRootSec, true)}</span>
+                      </div>
+                    ` : ''}
+
+                    ${l2List.length === 0 ? '<p class="text-xs text-slate-400 px-2 py-1">此大專案尚無建立分支專案</p>' : l2List.map(sub => {
+                      const subSec = getSubtreeSeconds(sub.id, filteredLogs);
+                      const subDirect = getDirectSeconds(sub.id, filteredLogs);
+                      const subPct = rootSec > 0 ? (subSec / rootSec) * 100 : 0;
+                      const l3List = getChildren(sub.id);
+                      const subAvg = getProjectAverageStats(sub.id);
+                      return `
+                        <div class="rounded-xl bg-white dark:bg-slate-900 border border-slate-200/70 dark:border-slate-800 p-3">
+                          <div class="flex items-center justify-between gap-2 text-xs sm:text-sm mb-1.5">
+                            <span class="font-semibold truncate">
+                              <span class="text-[10px] px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-500 mr-1">分支</span>
+                              ${esc(sub.icon)} ${esc(sub.name)}
+                            </span>
+                            <span class="font-bold tabular-nums flex-shrink-0">${formatDurationHuman(subSec, true)} <span class="text-[11px] font-normal text-slate-400">(${subPct.toFixed(0)}%)</span></span>
+                          </div>
+                          <div class="h-1.5 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden mb-2">
+                            <div class="h-full rounded-full" style="width:${subPct}%; background:${root.color}"></div>
+                          </div>
+
+                          <!-- 分支專案自首次計時以來平均時數 -->
+                          <div class="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-[11px] text-slate-500 dark:text-slate-400 bg-slate-50 dark:bg-slate-800/60 rounded-lg px-2.5 py-1.5 tabular-nums ${l3List.length > 0 ? 'mb-2' : ''}">
+                            <span>平均每月 <strong class="text-slate-700 dark:text-slate-200">${formatAvgHours(subAvg.avgMonthlySec)}</strong></span>
+                            <span>平均每週 <strong class="text-slate-700 dark:text-slate-200">${formatAvgHours(subAvg.avgWeeklySec)}</strong></span>
+                            <span>平均每日 <strong class="text-slate-700 dark:text-slate-200">${formatAvgHours(subAvg.avgDailySec)}</strong></span>
+                            ${subAvg.hasData ? `<span class="text-[10px] text-slate-400 w-full sm:w-auto">自 ${subAvg.firstDateStr} 起（${subAvg.daysSpan}天）</span>` : ''}
+                          </div>
+
+                          ${(l3List.length > 0 || (subDirect > 0 && l3List.length > 0)) ? `
+                            <div class="pl-4 mt-2 space-y-1.5 border-l-2 border-slate-200 dark:border-slate-700">
+                              ${subDirect > 0 ? `
+                                <div class="flex items-center justify-between text-[11px] text-slate-500">
+                                  <span>直接計時於此分支</span>
+                                  <span class="font-semibold tabular-nums">${formatDurationHuman(subDirect, true)}</span>
+                                </div>
+                              ` : ''}
+                              ${l3List.map(gc => {
+                                const gcSec = getDirectSeconds(gc.id, filteredLogs);
+                                const gcPct = subSec > 0 ? (gcSec / subSec) * 100 : 0;
+                                const gcAvg = getProjectAverageStats(gc.id);
+                                return `
+                                  <div class="space-y-0.5">
+                                    <div class="flex items-center justify-between gap-2 text-xs">
+                                      <span class="text-slate-600 dark:text-slate-300 truncate">
+                                        <span class="text-[10px] text-indigo-500 mr-1">再分支</span>${esc(gc.icon)} ${esc(gc.name)}
+                                      </span>
+                                      <span class="font-semibold tabular-nums text-slate-700 dark:text-slate-200 flex-shrink-0">
+                                        ${formatDurationHuman(gcSec, true)} <span class="text-[10px] text-slate-400 font-normal">(${gcPct.toFixed(0)}%)</span>
+                                      </span>
+                                    </div>
+                                    ${gcAvg.hasData ? `
+                                      <div class="text-[10px] text-slate-400 tabular-nums pl-1">
+                                        均月 ${formatAvgHours(gcAvg.avgMonthlySec)} · 均週 ${formatAvgHours(gcAvg.avgWeeklySec)} · 均日 ${formatAvgHours(gcAvg.avgDailySec)}（自 ${gcAvg.firstDateStr} 起）
+                                      </div>
+                                    ` : ''}
+                                  </div>
+                                `;
+                              }).join('')}
+                            </div>
+                          ` : ''}
+                        </div>
+                      `;
+                    }).join('')}
+                  </div>
+                ` : ''}
+              </div>
+            `;
+          }).join('')}
+        </div>
+      `;
+    }
+
+    function toggleReviewExpand(id) {
+      if (state.stats.expandedReviewIds.has(id)) {
+        state.stats.expandedReviewIds.delete(id);
+      } else {
+        state.stats.expandedReviewIds.add(id);
+      }
+      renderStatsView();
+    }
+
+    /* ==========================================================================
+       視圖 4：時間日誌
+       ========================================================================== */
+
+    function renderHistoryView() {
+      const container = document.getElementById('view-history');
+      const roots = getRootProjects();
+      const q = state.history.search.trim().toLowerCase();
+      const rootFilter = state.history.rootProjectId;
+
+      const filtered = state.logs.filter(l => {
+        if (rootFilter !== 'all' && getRootId(l.projectId) !== rootFilter) return false;
+        if (q) {
+          const pathTxt = formatProjectPathText(l.projectId).toLowerCase();
+          const noteTxt = (l.note || '').toLowerCase();
+          return pathTxt.includes(q) || noteTxt.includes(q);
+        }
+        return true;
+      });
+
+      const groups = new Map();
+      for (const l of filtered) {
+        const ds = toDateStr(new Date(l.startTime));
+        if (!groups.has(ds)) groups.set(ds, []);
+        groups.get(ds).push(l);
+      }
+
+      const todayStr = getTodayStr();
+      let listHtml = '';
+
+      if (filtered.length === 0) {
+        listHtml = `
+          <div class="bg-white dark:bg-slate-900 rounded-2xl border border-dashed border-slate-300 dark:border-slate-700 p-10 text-center">
+            <p class="text-sm text-slate-400">找不到符合條件的專注紀錄</p>
+          </div>
+        `;
+      } else {
+        for (const [ds, items] of groups.entries()) {
+          const daySum = items.reduce((s, l) => s + l.durationSeconds, 0);
+          const dateLabel = ds === todayStr ? `今天 · ${ds}` : ds;
+          listHtml += `
+            <div class="space-y-2.5">
+              <div class="flex items-center justify-between px-1">
+                <span class="text-xs font-bold text-slate-500 dark:text-slate-400">${dateLabel}</span>
+                <span class="text-xs font-bold text-indigo-600 dark:text-indigo-400 tabular-nums">當日小計 ${formatDurationHuman(daySum, true)}</span>
+              </div>
+              <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 divide-y divide-slate-100 dark:divide-slate-800 shadow-soft overflow-hidden">
+                ${items.map(l => {
+                  const s = new Date(l.startTime);
+                  const e = new Date(l.endTime);
+                  const col = getProjectColor(l.projectId);
+                  return `
+                    <div class="p-3.5 sm:p-4 flex items-start justify-between gap-3 hover:bg-slate-50/60 dark:hover:bg-slate-800/40 transition-colors">
+                      <div class="flex items-start gap-3 min-w-0">
+                        <span class="w-2.5 h-2.5 rounded-full mt-1.5 flex-shrink-0" style="background:${col}"></span>
+                        <div class="min-w-0">
+                          <div class="font-semibold text-sm truncate">${esc(formatProjectPathText(l.projectId))}</div>
+                          <div class="text-[11px] text-slate-400 tabular-nums mt-0.5">
+                            ${pad2(s.getHours())}:${pad2(s.getMinutes())} – ${pad2(e.getHours())}:${pad2(e.getMinutes())}
+                          </div>
+                          ${l.note ? `<p class="text-xs text-slate-600 dark:text-slate-300 mt-1.5 bg-slate-50 dark:bg-slate-800/70 px-2.5 py-1.5 rounded-lg inline-block">${esc(l.note)}</p>` : ''}
+                        </div>
+                      </div>
+                      <div class="flex items-center gap-2 flex-shrink-0">
+                        <span class="text-sm font-mono font-bold tabular-nums">${formatDurationHuman(l.durationSeconds, true)}</span>
+                        <button onclick="confirmDeleteLog('${l.id}')" class="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-500/10 transition-colors" title="刪除此紀錄">
+                          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>
+                        </button>
+                      </div>
+                    </div>
+                  `;
+                }).join('')}
+              </div>
+            </div>
+          `;
+        }
+      }
+
+      container.innerHTML = `
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <h2 class="text-2xl font-extrabold tracking-tight">時間日誌</h2>
+            <p class="text-sm text-slate-500 dark:text-slate-400 mt-0.5">檢視、搜尋與管理每一筆專注投入紀錄</p>
+          </div>
+          <button onclick="openManualLogModal()" class="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold shadow-sm">
+            <span>＋ 手動補記</span>
+          </button>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div class="sm:col-span-2 relative">
+            <input type="text" value="${esc(state.history.search)}" oninput="state.history.search=this.value;renderHistoryView()" placeholder="搜尋專案名稱或心得備註..." class="w-full rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 pl-9 pr-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+            <svg class="w-4 h-4 text-slate-400 absolute left-3 top-3" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path></svg>
+          </div>
+          <select onchange="state.history.rootProjectId=this.value;renderHistoryView()" class="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-3.5 py-2.5 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-indigo-500">
+            <option value="all" ${rootFilter === 'all' ? 'selected' : ''}>全部大專案</option>
+            ${roots.map(r => `<option value="${r.id}" ${rootFilter === r.id ? 'selected' : ''}>${esc(r.icon)} ${esc(r.name)}</option>`).join('')}
+          </select>
+        </div>
+
+        <div class="space-y-5">${listHtml}</div>
+      `;
+    }
+
+    function confirmDeleteLog(logId) {
+      openConfirmModal({
+        title: '刪除這筆時間紀錄？',
+        message: '刪除後將會同步扣除對應專案與統計報表的累計時數，且無法復原。',
+        confirmText: '確定刪除',
+        confirmClass: 'bg-rose-600 hover:bg-rose-700 text-white',
+        onConfirm: () => {
+          state.logs = state.logs.filter(l => l.id !== logId);
+          saveLogs(true);
+          showToast('已刪除該筆時間紀錄', 'info');
+          renderAll();
+        }
+      });
+    }
+
+    /* ==========================================================================
+       彈窗操作：新增/編輯專案、手動補記時間、設定與資料備份、確認對話框
+       ========================================================================== */
+
+    function openProjectModal({ level = 1, parentId = null, editId = null }) {
+      const editing = editId ? getProjectById(editId) : null;
+      const targetLevel = editing ? editing.level : level;
+      const targetParentId = editing ? editing.parentId : parentId;
+      const parentProject = targetParentId ? getProjectById(targetParentId) : null;
+
+      const defaultName = editing ? editing.name : '';
+      const defaultTarget = editing ? editing.targetHours : (targetLevel === 1 ? 100 : targetLevel === 2 ? 40 : 15);
+      const defaultIcon = editing ? editing.icon : (targetLevel === 1 ? '🎯' : targetLevel === 2 ? '📂' : '🔖');
+      const defaultColor = editing ? editing.color : (parentProject ? getProjectColor(parentProject.id) : PROJECT_COLORS[0].value);
+
+      const title = editing ? `編輯${getLevelLabel(targetLevel)}` : `新增${getLevelLabel(targetLevel)}`;
+
+      openModal(`
+        <form onsubmit="submitProjectForm(event, { editId: ${editId ? `'${editId}'` : 'null'}, level: ${targetLevel}, parentId: ${targetParentId ? `'${targetParentId}'` : 'null'} })" class="p-6">
+          <div class="flex items-center justify-between mb-4">
+            <div>
+              <h3 class="text-lg font-bold">${title}</h3>
+              ${parentProject ? `<p class="text-xs text-slate-400 mt-0.5">所屬上層：${esc(formatProjectPathText(parentProject.id))}</p>` : ''}
+            </div>
+            <button type="button" onclick="closeModal()" class="p-1.5 rounded-xl text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800">✕</button>
+          </div>
+
+          <div class="space-y-4">
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">專案名稱 *</label>
+              <input id="proj-name-input" type="text" required maxlength="40" value="${esc(defaultName)}" placeholder="例如：${targetLevel === 1 ? '日文檢定 N1' : targetLevel === 2 ? '聽力訓練' : '新聞聽寫練習'}" class="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+            </div>
+
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">設立目標時數（小時） *</label>
+              <div class="flex items-center gap-2">
+                <input id="proj-target-input" type="number" step="0.5" min="0.5" max="100000" required value="${defaultTarget}" class="flex-1 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3.5 py-2.5 text-sm font-mono font-bold focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                <div class="flex gap-1">
+                  ${[20, 100, 1000].map(h => `<button type="button" onclick="document.getElementById('proj-target-input').value=${h}" class="px-2.5 py-2 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-indigo-100 dark:hover:bg-indigo-500/20 text-xs font-semibold">${h}h</button>`).join('')}
+                </div>
+              </div>
+            </div>
+
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">選擇圖示</label>
+              <input type="hidden" id="proj-icon-input" value="${esc(defaultIcon)}" />
+              <div class="grid grid-cols-8 gap-1.5" id="icon-picker">
+                ${PROJECT_ICONS.map(ic => `
+                  <button type="button" onclick="selectModalIcon(this, '${ic}')" class="icon-opt h-9 rounded-xl text-lg flex items-center justify-center transition-all ${ic === defaultIcon ? 'bg-indigo-100 dark:bg-indigo-500/30 ring-2 ring-indigo-500' : 'bg-slate-50 dark:bg-slate-800 hover:bg-slate-100'}">${ic}</button>
+                `).join('')}
+              </div>
+            </div>
+
+            ${targetLevel === 1 ? `
+              <div>
+                <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">主題代表色</label>
+                <input type="hidden" id="proj-color-input" value="${defaultColor}" />
+                <div class="flex items-center gap-2.5 flex-wrap" id="color-picker">
+                  ${PROJECT_COLORS.map(c => `
+                    <button type="button" onclick="selectModalColor(this, '${c.value}')" title="${c.name}" class="color-opt w-8 h-8 rounded-full transition-transform ${c.value === defaultColor ? 'ring-2 ring-offset-2 ring-slate-900 dark:ring-white dark:ring-offset-slate-900 scale-110' : 'hover:scale-105'}" style="background:${c.value}"></button>
+                  `).join('')}
+                </div>
+              </div>
+            ` : ''}
+          </div>
+
+          <div class="flex items-center gap-2.5 mt-6">
+            <button type="button" onclick="closeModal()" class="flex-1 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 text-sm font-semibold hover:bg-slate-50 dark:hover:bg-slate-800">取消</button>
+            <button type="submit" class="flex-1 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold shadow-sm">${editing ? '儲存變更' : '建立專案'}</button>
+          </div>
+        </form>
+      `);
+      setTimeout(() => document.getElementById('proj-name-input')?.focus(), 80);
+    }
+
+    function selectModalIcon(btn, icon) {
+      document.getElementById('proj-icon-input').value = icon;
+      document.querySelectorAll('#icon-picker .icon-opt').forEach(el => {
+        el.className = 'icon-opt h-9 rounded-xl text-lg flex items-center justify-center transition-all bg-slate-50 dark:bg-slate-800 hover:bg-slate-100';
+      });
+      btn.className = 'icon-opt h-9 rounded-xl text-lg flex items-center justify-center transition-all bg-indigo-100 dark:bg-indigo-500/30 ring-2 ring-indigo-500';
+    }
+
+    function selectModalColor(btn, color) {
+      document.getElementById('proj-color-input').value = color;
+      document.querySelectorAll('#color-picker .color-opt').forEach(el => {
+        el.className = 'color-opt w-8 h-8 rounded-full transition-transform hover:scale-105';
+      });
+      btn.className = 'color-opt w-8 h-8 rounded-full transition-transform ring-2 ring-offset-2 ring-slate-900 dark:ring-white dark:ring-offset-slate-900 scale-110';
+    }
+
+    function submitProjectForm(e, { editId, level, parentId }) {
+      e.preventDefault();
+      const name = document.getElementById('proj-name-input').value.trim();
+      const targetHours = parseFloat(document.getElementById('proj-target-input').value);
+      const icon = document.getElementById('proj-icon-input').value || '🎯';
+      const colorInput = document.getElementById('proj-color-input');
+      const color = colorInput ? colorInput.value : (parentId ? getProjectColor(parentId) : '#6366f1');
+
+      if (!name || isNaN(targetHours) || targetHours <= 0) {
+        showToast('請輸入有效的專案名稱與目標時數', 'error');
+        return;
+      }
+
+      if (editId) {
+        const p = getProjectById(editId);
+        if (p) {
+          p.name = name;
+          p.targetHours = targetHours;
+          p.icon = icon;
+          if (p.level === 1) {
+            p.color = color;
+            for (const subId of getSubtreeIds(p.id)) {
+              const sub = getProjectById(subId);
+              if (sub) sub.color = color;
+            }
+          }
+          saveProjects(true);
+          showToast(`已更新「${name}」`, 'success');
+        }
+      } else {
+        const newProj = {
+          id: uid('proj'),
+          parentId,
+          level,
+          name,
+          color,
+          icon,
+          targetHours,
+          collapsed: false,
+          createdAt: Date.now()
+        };
+        state.projects.push(newProj);
+        if (parentId) {
+          const parent = getProjectById(parentId);
+          if (parent) parent.collapsed = false;
+        }
+        if (!state.timer.projectId) state.timer.projectId = newProj.id;
+        saveProjects(true);
+        showToast(`已建立${getLevelLabel(level)}「${name}」`, 'success');
+      }
+
+      closeModal();
+      renderAll();
+    }
+
+    function confirmDeleteProject(id) {
+      const p = getProjectById(id);
+      if (!p) return;
+      const subtreeIds = getSubtreeIds(id);
+      const affectedLogsCount = state.logs.filter(l => subtreeIds.includes(l.projectId)).length;
+
+      if (state.timer.status !== 'idle' && subtreeIds.includes(state.timer.projectId)) {
+        showToast('該專案或其子專案正在計時中，請先結束計時再刪除', 'error');
+        return;
+      }
+
+      openConfirmModal({
+        title: `確定刪除「${p.name}」？`,
+        message: `這將一併刪除底下的 ${subtreeIds.length - 1} 個子專案與相關的 ${affectedLogsCount} 筆時間紀錄，刪除後無法復原。`,
+        confirmText: '確定刪除',
+        confirmClass: 'bg-rose-600 hover:bg-rose-700 text-white',
+        onConfirm: () => {
+          const idSet = new Set(subtreeIds);
+          state.projects = state.projects.filter(item => !idSet.has(item.id));
+          state.logs = state.logs.filter(l => !idSet.has(l.projectId));
+          if (idSet.has(state.timer.projectId)) {
+            state.timer.projectId = state.projects[0]?.id || null;
+          }
+          saveProjects(true);
+          saveLogs(false);
+          saveTimer();
+          showToast(`已刪除「${p.name}」`, 'info');
+          renderAll();
+        }
+      });
+    }
+
+    function openManualLogModal(preselectId = null) {
+      if (state.projects.length === 0) {
+        showToast('請先建立專案目標後再補記時間', 'error');
+        return;
+      }
+      const defaultPid = preselectId || state.timer.projectId || state.projects[0].id;
+      const now = new Date();
+      const nowTime = `${pad2(now.getHours())}:${pad2(now.getMinutes())}`;
+
+      const options = [];
+      for (const l1 of getRootProjects()) {
+        options.push({ id: l1.id, label: `${l1.icon} ${l1.name}` });
+        for (const l2 of getChildren(l1.id)) {
+          options.push({ id: l2.id, label: `　├ ${l2.icon} ${l2.name}` });
+          for (const l3 of getChildren(l2.id)) {
+            options.push({ id: l3.id, label: `　│　└ ${l3.icon} ${l3.name}` });
+          }
+        }
+      }
+
+      openModal(`
+        <form onsubmit="submitManualLog(event)" class="p-6">
+          <div class="flex items-center justify-between mb-4">
+            <h3 class="text-lg font-bold">手動補記專注時間</h3>
+            <button type="button" onclick="closeModal()" class="p-1.5 rounded-xl text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800">✕</button>
+          </div>
+
+          <div class="space-y-4">
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">選擇專案（含大專案 / 分支 / 再分支）</label>
+              <select id="manual-pid" class="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2.5 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                ${options.map(o => `<option value="${o.id}" ${o.id === defaultPid ? 'selected' : ''}>${esc(o.label)}</option>`).join('')}
+              </select>
+            </div>
+
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">日期</label>
+                <input id="manual-date" type="date" required value="${getTodayStr()}" class="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">開始時間</label>
+                <input id="manual-time" type="time" required value="${nowTime}" class="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+              </div>
+            </div>
+
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">投入時長</label>
+              <div class="grid grid-cols-2 gap-3">
+                <div class="relative">
+                  <input id="manual-hours" type="number" min="0" max="24" value="1" class="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3.5 py-2.5 pr-12 text-sm font-mono font-bold focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                  <span class="absolute right-3 top-2.5 text-xs text-slate-400">小時</span>
+                </div>
+                <div class="relative">
+                  <input id="manual-mins" type="number" min="0" max="59" value="0" class="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3.5 py-2.5 pr-12 text-sm font-mono font-bold focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                  <span class="absolute right-3 top-2.5 text-xs text-slate-400">分鐘</span>
+                </div>
+              </div>
+            </div>
+
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">備註心得（選填）</label>
+              <textarea id="manual-note" rows="2" placeholder="簡短記錄完成事項..." class="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3.5 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"></textarea>
+            </div>
+          </div>
+
+          <div class="flex items-center gap-2.5 mt-6">
+            <button type="button" onclick="closeModal()" class="flex-1 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 text-sm font-semibold">取消</button>
+            <button type="submit" class="flex-1 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold shadow-sm">儲存補記</button>
+          </div>
+        </form>
+      `);
+    }
+
+    function submitManualLog(e) {
+      e.preventDefault();
+      const projectId = document.getElementById('manual-pid').value;
+      const dateStr = document.getElementById('manual-date').value;
+      const timeStr = document.getElementById('manual-time').value;
+      const hours = parseInt(document.getElementById('manual-hours').value, 10) || 0;
+      const mins = parseInt(document.getElementById('manual-mins').value, 10) || 0;
+      const note = document.getElementById('manual-note').value.trim();
+
+      const totalSec = hours * 3600 + mins * 60;
+      if (totalSec <= 0) {
+        showToast('請輸入大於 0 的專注時長', 'error');
+        return;
+      }
+
+      const [y, m, d] = dateStr.split('-').map(Number);
+      const [hh, mm] = timeStr.split(':').map(Number);
+      const startTime = new Date(y, m - 1, d, hh, mm, 0).getTime();
+
+      state.logs.unshift({
+        id: uid('log'),
+        projectId,
+        startTime,
+        endTime: startTime + totalSec * 1000,
+        durationSeconds: totalSec,
+        note
+      });
+      state.logs.sort((a, b) => b.startTime - a.startTime);
+      saveLogs(true);
+      closeModal();
+      showToast(`已補記 ${formatDurationHuman(totalSec)} 至「${getProjectById(projectId)?.name}」`, 'success');
+      renderAll();
+    }
+
+    /** 資料備份與設定彈窗 */
+    function openSettingsModal() {
+      const hasCloud = Boolean(state.gist.token);
+      openModal(`
+        <div class="p-6">
+          <div class="flex items-center justify-between mb-4">
+            <h3 class="text-lg font-bold">資料管理與設定</h3>
+            <button onclick="closeModal()" class="p-1.5 rounded-xl text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800">✕</button>
+          </div>
+
+          <div class="space-y-3">
+            <!-- GitHub Gist 雲端同步入口 -->
+            <button onclick="openGistSyncModal()" class="w-full flex items-center justify-between p-3.5 rounded-2xl border border-indigo-200 dark:border-indigo-800/80 bg-indigo-50/70 dark:bg-indigo-950/30 hover:bg-indigo-100/70 dark:hover:bg-indigo-950/50 transition-colors text-left">
+              <div>
+                <div class="text-sm font-bold text-indigo-700 dark:text-indigo-300 flex items-center gap-1.5">
+                  <span>GitHub 私密 Gist 雲端同步</span>
+                  ${hasCloud ? '<span class="px-1.5 py-0.5 text-[10px] rounded bg-emerald-500 text-white">已連結</span>' : ''}
+                </div>
+                <div class="text-xs text-indigo-600/80 dark:text-indigo-400/80 mt-0.5">
+                  ${hasCloud && state.gist.lastSyncAt ? `上次備份：${formatDateTimeShort(state.gist.lastSyncAt)}` : '免費自動雲端備份、手機與電腦跨裝置同步'}
+                </div>
+              </div>
+              <span class="text-xl">☁️</span>
+            </button>
+
+            <button onclick="exportDataJSON()" class="w-full flex items-center justify-between p-3.5 rounded-2xl border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors text-left">
+              <div>
+                <div class="text-sm font-bold">匯出 JSON 備份</div>
+                <div class="text-xs text-slate-400">下載所有專案目標與歷史時間紀錄</div>
+              </div>
+              <span class="text-lg">⬇️</span>
+            </button>
+
+            <label class="w-full flex items-center justify-between p-3.5 rounded-2xl border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors cursor-pointer">
+              <div>
+                <div class="text-sm font-bold">匯入 JSON 備份</div>
+                <div class="text-xs text-slate-400">還原先前匯出的備份檔案</div>
+              </div>
+              <span class="text-lg">⬆️</span>
+              <input type="file" accept="application/json" onchange="importDataJSON(event)" class="hidden" />
+            </label>
+
+            <button onclick="resetToDemoData()" class="w-full flex items-center justify-between p-3.5 rounded-2xl border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors text-left">
+              <div>
+                <div class="text-sm font-bold">重設為預設專案架構（司律1600）</div>
+                <div class="text-xs text-slate-400">載入司律1600與六大科目分支（清空歷史紀錄）</div>
+              </div>
+              <span class="text-lg">🔄</span>
+            </button>
+
+            <button onclick="clearAllData()" class="w-full flex items-center justify-between p-3.5 rounded-2xl border border-rose-200 dark:border-rose-900/60 bg-rose-50/50 dark:bg-rose-950/20 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors text-left">
+              <div>
+                <div class="text-sm font-bold text-rose-600 dark:text-rose-400">清空所有資料（從零開始）</div>
+                <div class="text-xs text-rose-400">刪除所有範例專案與時間紀錄</div>
+              </div>
+              <span class="text-lg">🗑️</span>
+            </button>
+          </div>
+
+          <button onclick="closeModal()" class="w-full mt-5 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-sm font-semibold">關閉</button>
+        </div>
+      `);
+    }
+
+    function exportDataJSON() {
+      const payload = {
+        app: 'iHour Pro',
+        exportedAt: new Date().toISOString(),
+        projects: state.projects,
+        logs: state.logs
+      };
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `ihour_pro_backup_${getTodayStr()}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('已匯出 JSON 備份檔案', 'success');
+    }
+
+    function importDataJSON(e) {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const data = JSON.parse(reader.result);
+          if (!Array.isArray(data.projects) || !Array.isArray(data.logs)) {
+            throw new Error('格式不符');
+          }
+          state.projects = data.projects;
+          state.logs = data.logs;
+          state.timer = { status: 'idle', projectId: state.projects[0]?.id || null, startTime: null, accumulatedSeconds: 0, sessionStartTime: null };
+          saveProjects(true);
+          saveLogs(false);
+          saveTimer();
+          closeModal();
+          showToast('備份資料匯入成功！', 'success');
+          renderAll();
+        } catch (err) {
+          showToast('匯入失敗：檔案格式不正確', 'error');
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    function resetToDemoData() {
+      openConfirmModal({
+        title: '重設為預設專案架構？',
+        message: '將會套用「司律1600」與六大分支的預設架構，並清空本機現有的時間紀錄（不影響雲端 Gist 舊檔）。確定要重設嗎？',
+        confirmText: '確定重設',
+        confirmClass: 'bg-indigo-600 hover:bg-indigo-700 text-white',
+        onConfirm: () => {
+          const demo = createDemoData();
+          state.projects = demo.projects;
+          state.logs = demo.logs;
+          state.timer = { status: 'idle', projectId: state.projects[0]?.id || null, startTime: null, accumulatedSeconds: 0, sessionStartTime: null };
+          saveProjects(false);
+          saveLogs(false);
+          saveTimer();
+          showToast('已套用預設專案架構（司律1600）', 'success');
+          renderAll();
+        }
+      });
+    }
+
+    function clearAllData() {
+      openConfirmModal({
+        title: '確定清空所有資料？',
+        message: '這將刪除本機所有專案目標與歷史時間紀錄，讓你可以從零開始建立自己的系統（不會刪除雲端 Gist 備份檔）。',
+        confirmText: '確定清空',
+        confirmClass: 'bg-rose-600 hover:bg-rose-700 text-white',
+        onConfirm: () => {
+          state.projects = [];
+          state.logs = [];
+          state.timer = { status: 'idle', projectId: null, startTime: null, accumulatedSeconds: 0, sessionStartTime: null };
+          saveProjects(false);
+          saveLogs(false);
+          saveTimer();
+          showToast('已清空所有本機資料', 'info');
+          renderAll();
+        }
+      });
+    }
+
+    /* ==========================================================================
+       通用 Modal、Confirm、Toast、主題切換與主導覽控制
+       ========================================================================== */
+
+    function openModal(innerHtml) {
+      const root = document.getElementById('modal-root');
+      const content = document.getElementById('modal-content');
+      content.innerHTML = innerHtml;
+      root.classList.remove('hidden');
+    }
+
+    function closeModal() {
+      document.getElementById('modal-root').classList.add('hidden');
+    }
+
+    let pendingConfirmCallback = null;
+    function openConfirmModal({ title, message, confirmText = '確定', confirmClass = 'bg-indigo-600 text-white', onConfirm }) {
+      pendingConfirmCallback = onConfirm;
+      openModal(`
+        <div class="p-6">
+          <h3 class="text-lg font-bold mb-2">${esc(title)}</h3>
+          <p class="text-sm text-slate-500 dark:text-slate-400 leading-relaxed mb-6">${esc(message)}</p>
+          <div class="flex items-center gap-2.5">
+            <button onclick="closeModal()" class="flex-1 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 text-sm font-semibold hover:bg-slate-50 dark:hover:bg-slate-800">取消</button>
+            <button onclick="executeConfirmModal()" class="flex-1 py-2.5 rounded-xl text-sm font-semibold shadow-sm transition-colors ${confirmClass}">${esc(confirmText)}</button>
+          </div>
+        </div>
+      `);
+    }
+
+    function executeConfirmModal() {
+      const cb = pendingConfirmCallback;
+      pendingConfirmCallback = null;
+      closeModal();
+      if (typeof cb === 'function') cb();
+    }
+
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toast-container');
+      const el = document.createElement('div');
+      const styles = {
+        success: 'bg-emerald-600 text-white',
+        error: 'bg-rose-600 text-white',
+        info: 'bg-slate-900 dark:bg-slate-800 text-white border border-slate-700'
+      };
+      el.className = `pointer-events-auto px-4 py-3 rounded-2xl shadow-xl text-xs sm:text-sm font-semibold modal-animate ${styles[type] || styles.info}`;
+      el.textContent = message;
+      container.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = '0';
+        el.style.transition = 'opacity 0.25s ease';
+        setTimeout(() => el.remove(), 260);
+      }, 3000);
+    }
+
+    function switchTab(tabId) {
+      state.activeTab = tabId;
+      document.querySelectorAll('.tab-view').forEach(v => v.classList.add('hidden'));
+      document.getElementById(`view-${tabId}`)?.classList.remove('hidden');
+
+      document.querySelectorAll('#desktop-nav .nav-btn').forEach(btn => {
+        const active = btn.dataset.tab === tabId;
+        btn.className = `nav-btn w-full flex items-center ${btn.dataset.tab === 'timer' ? 'justify-between' : 'gap-3'} px-3.5 py-2.5 rounded-xl text-sm font-semibold transition-all ${
+          active
+            ? 'bg-indigo-50 dark:bg-indigo-500/15 text-indigo-600 dark:text-indigo-400'
+            : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800/70'
+        }`;
+      });
+
+      document.querySelectorAll('#mobile-nav .mobile-nav-btn').forEach(btn => {
+        const active = btn.dataset.tab === tabId;
+        btn.className = `mobile-nav-btn relative flex flex-col items-center gap-0.5 py-1 px-3 rounded-xl text-[11px] font-semibold transition-colors ${
+          active ? 'text-indigo-600 dark:text-indigo-400' : 'text-slate-500 dark:text-slate-400'
+        }`;
+      });
+
+      renderCurrentTab();
+      updateTimerTickUI();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function updateGlobalSummaryWidgets() {
+      const totalSec = state.logs.reduce((s, l) => s + l.durationSeconds, 0);
+      const todayStr = getTodayStr();
+      const todaySec = state.logs.filter(l => toDateStr(new Date(l.startTime)) === todayStr).reduce((s, l) => s + l.durationSeconds, 0);
+
+      const sideTotal = document.getElementById('sidebar-total-hours');
+      const sideToday = document.getElementById('sidebar-today-hours');
+      const mobSub = document.getElementById('mobile-header-subtitle');
+
+      if (sideTotal) sideTotal.textContent = `${formatHoursDecimal(totalSec, 1)} 小時`;
+      if (sideToday) sideToday.textContent = `今日已投入 ${formatDurationHuman(todaySec, true)}`;
+      if (mobSub) mobSub.textContent = `累計 ${formatHoursDecimal(totalSec, 1)} 小時 · 今日 ${formatDurationHuman(todaySec, true)}`;
+    }
+
+    function renderCurrentTab() {
+      updateGlobalSummaryWidgets();
+      updateCloudStatusUI();
+      if (state.activeTab === 'projects') renderProjectsView();
+      else if (state.activeTab === 'timer') renderTimerView();
+      else if (state.activeTab === 'stats') renderStatsView();
+      else if (state.activeTab === 'history') renderHistoryView();
+    }
+
+    function renderAll() {
+      renderCurrentTab();
+      updateTimerTickUI();
+    }
+
+    function applyTheme(theme) {
+      const html = document.documentElement;
+      const isDark = theme === 'dark';
+      html.classList.toggle('dark', isDark);
+      html.classList.toggle('light', !isDark);
+      const icon = isDark ? '☀️' : '🌙';
+      document.getElementById('theme-icon-desktop').textContent = icon;
+      document.getElementById('theme-icon-mobile').textContent = icon;
+      document.getElementById('theme-label-desktop').textContent = isDark ? '淺色模式' : '深色模式';
+      try { localStorage.setItem(STORAGE_KEYS.THEME, theme); } catch (e) {}
+    }
+
+    function toggleTheme() {
+      const isDark = document.documentElement.classList.contains('dark');
+      applyTheme(isDark ? 'light' : 'dark');
+    }
+
+    function initTheme() {
+      try {
+        const saved = localStorage.getItem(STORAGE_KEYS.THEME);
+        if (saved === 'dark' || saved === 'light') {
+          applyTheme(saved);
+          return;
+        }
+      } catch (e) {}
+      const prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+      applyTheme(prefersDark ? 'dark' : 'light');
+    }
+
+    /* ==========================================================================
+       應用程式啟動初始化
+       ========================================================================== */
+
+    window.addEventListener('DOMContentLoaded', () => {
+      initAppleTouchIcon();
+      initTheme();
+      loadState();
+      updateCloudStatusUI();
+
+      document.querySelectorAll('[data-tab]').forEach(btn => {
+        btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+      });
+
+      document.getElementById('modal-root').addEventListener('click', (e) => {
+        if (e.target.id === 'modal-root') closeModal();
+      });
+
+      window.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') closeModal();
+      });
+
+      timerInterval = setInterval(updateTimerTickUI, 250);
+
+      switchTab(state.timer.status !== 'idle' ? 'timer' : 'projects');
+    });
+  </script>
+</body>
+</html>
